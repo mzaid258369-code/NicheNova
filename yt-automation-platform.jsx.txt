@@ -1,0 +1,1310 @@
+import { useState, useEffect, useRef } from "react";
+
+// ─── THEME & GLOBALS ───────────────────────────────────────────────────────────
+const COLORS = {
+  bg: "#050508",
+  surface: "#0d0d14",
+  glass: "rgba(255,255,255,0.04)",
+  glassBorder: "rgba(255,255,255,0.08)",
+  cyan: "#00f5ff",
+  purple: "#a855f7",
+  pink: "#ec4899",
+  green: "#10b981",
+  yellow: "#f59e0b",
+  red: "#ef4444",
+  text: "#f0f0ff",
+  muted: "#6b7280",
+};
+
+const css = `
+  @import url('https://fonts.googleapis.com/css2?family=Syne:wght@400;600;700;800&family=DM+Sans:wght@300;400;500&display=swap');
+  *{margin:0;padding:0;box-sizing:border-box}
+  body{background:${COLORS.bg};color:${COLORS.text};font-family:'DM Sans',sans-serif;overflow-x:hidden}
+  ::-webkit-scrollbar{width:4px}::-webkit-scrollbar-track{background:#0d0d14}::-webkit-scrollbar-thumb{background:#a855f7;border-radius:4px}
+  @keyframes float{0%,100%{transform:translateY(0)}50%{transform:translateY(-12px)}}
+  @keyframes pulse{0%,100%{opacity:1}50%{opacity:.4}}
+  @keyframes spin{to{transform:rotate(360deg)}}
+  @keyframes shimmer{0%{background-position:-200% 0}100%{background-position:200% 0}}
+  @keyframes fadeIn{from{opacity:0;transform:translateY(20px)}to{opacity:1;transform:translateY(0)}}
+  @keyframes glitch{0%,100%{clip-path:inset(0 0 100% 0)}20%{clip-path:inset(20% 0 60% 0)}40%{clip-path:inset(50% 0 30% 0)}60%{clip-path:inset(80% 0 5% 0)}80%{clip-path:inset(10% 0 85% 0)}}
+  @keyframes scanline{0%{transform:translateY(-100%)}100%{transform:translateY(100vh)}}
+  @keyframes neonGlow{0%,100%{box-shadow:0 0 5px #00f5ff,0 0 10px #00f5ff,0 0 20px #00f5ff}50%{box-shadow:0 0 10px #00f5ff,0 0 30px #00f5ff,0 0 60px #00f5ff}}
+  .fade-in{animation:fadeIn .6s ease forwards}
+  .glass{background:rgba(255,255,255,0.04);backdrop-filter:blur(20px);border:1px solid rgba(255,255,255,0.08);border-radius:16px}
+  .glow-cyan{box-shadow:0 0 20px rgba(0,245,255,.3)}
+  .glow-purple{box-shadow:0 0 20px rgba(168,85,247,.3)}
+  input,textarea,select{background:rgba(255,255,255,0.05);border:1px solid rgba(255,255,255,0.1);color:#f0f0ff;border-radius:10px;padding:12px 16px;font-family:'DM Sans',sans-serif;font-size:14px;outline:none;transition:all .3s;width:100%}
+  input:focus,textarea:focus,select:focus{border-color:#00f5ff;box-shadow:0 0 0 3px rgba(0,245,255,.1)}
+  button{cursor:pointer;font-family:'DM Sans',sans-serif;transition:all .3s}
+  .shimmer{background:linear-gradient(90deg,rgba(255,255,255,0) 0%,rgba(255,255,255,0.08) 50%,rgba(255,255,255,0) 100%);background-size:200% 100%;animation:shimmer 1.5s infinite}
+`;
+
+// ─── MOCK DATA ─────────────────────────────────────────────────────────────────
+const PLANS = [
+  { id: "free", name: "Starter", price: 0, period: "1 Day Free", icon: "🚀", color: COLORS.cyan, features: ["Channel Scanner (1x)", "5 Niche Results", "Basic SEO Data", "1 Script/day"], limit: "24-hour trial" },
+  { id: "pro_monthly", name: "Pro", price: 15, period: "/month", icon: "⚡", color: COLORS.purple, features: ["Unlimited Scanning", "Top 100 Niches", "Full SEO Suite", "10 Scripts/day", "AI Thumbnails", "Analytics Dashboard"], limit: "Most Popular" },
+  { id: "pro_plus_monthly", name: "Pro+", price: 30, period: "/month", icon: "💎", color: COLORS.pink, features: ["Everything in Pro", "Competitor Analysis", "Auto Banner Gen", "Unlimited Scripts", "Priority AI", "Admin Analytics"], limit: "Best Value" },
+  { id: "pro_yearly", name: "Pro Yearly", price: 150, period: "/year", icon: "🔥", color: COLORS.yellow, features: ["Everything in Pro", "Save $30/year", "Dedicated Support", "Beta Features"], limit: "Save 17%" },
+  { id: "pro_plus_yearly", name: "Pro+ Yearly", price: 250, period: "/year", icon: "👑", color: "#ff6b35", features: ["Everything in Pro+", "Save $110/year", "White-glove Setup", "Custom AI Fine-tune", "Team Access"], limit: "Ultimate" },
+];
+
+const SAMPLE_NICHES = [
+  { id: 1, title: "AI Tools Explained for Beginners", rpm: "$18.50", trend: 94, longevity: 88, competition: "Medium", icon: "🤖", views: "2.1M avg" },
+  { id: 2, title: "Personal Finance USA — Passive Income", rpm: "$22.10", trend: 91, longevity: 95, competition: "Low", icon: "💰", views: "1.8M avg" },
+  { id: 3, title: "Real Estate Investing 2025", rpm: "$20.80", trend: 89, longevity: 92, competition: "Medium", icon: "🏠", views: "1.5M avg" },
+  { id: 4, title: "Health & Longevity Science", rpm: "$16.40", trend: 87, longevity: 98, competition: "Low", icon: "🧬", views: "2.4M avg" },
+  { id: 5, title: "Crypto & Web3 Explainers", rpm: "$19.90", trend: 82, longevity: 70, competition: "High", icon: "₿", views: "3.2M avg" },
+  { id: 6, title: "Productivity Systems (No Face)", rpm: "$14.20", trend: 88, longevity: 90, competition: "Low", icon: "📋", views: "1.2M avg" },
+  { id: 7, title: "Dark Psychology & Mindset", rpm: "$12.50", trend: 96, longevity: 85, competition: "Medium", icon: "🧠", views: "4.1M avg" },
+  { id: 8, title: "US Tax Loopholes & Wealth", rpm: "$24.00", trend: 85, longevity: 93, competition: "Low", icon: "📊", views: "900K avg" },
+  { id: 9, title: "Future Technology Breakdowns", rpm: "$15.80", trend: 90, longevity: 96, competition: "Medium", icon: "🔮", views: "1.9M avg" },
+  { id: 10, title: "True Crime Finance Fraud Cases", rpm: "$17.30", trend: 93, longevity: 80, competition: "Medium", icon: "🕵️", views: "3.5M avg" },
+];
+
+const DAILY_TITLES = [
+  "The $10K/Month AI Side Hustle Nobody Talks About",
+  "I Quit My Job Using This One Financial Trick",
+  "This AI Tool Changed How I Work Forever",
+  "Why 99% of People Will Never Be Rich (Harsh Truth)",
+  "The Dark Truth About Passive Income in 2025",
+  "How to Retire at 35 Using Index Funds",
+  "AI Just Replaced an Entire Industry (What's Next)",
+  "The Psychology Behind Why You Stay Poor",
+  "This Crypto Strategy Made $50K in 3 Months",
+  "What Schools Never Taught You About Money",
+];
+
+// ─── PARTICLE BACKGROUND ───────────────────────────────────────────────────────
+function ParticleField() {
+  const particles = Array.from({ length: 50 }, (_, i) => ({
+    id: i,
+    x: Math.random() * 100,
+    y: Math.random() * 100,
+    size: Math.random() * 2 + 1,
+    duration: Math.random() * 3 + 2,
+    delay: Math.random() * 4,
+    color: Math.random() > 0.5 ? COLORS.cyan : COLORS.purple,
+  }));
+  return (
+    <div style={{ position: "fixed", inset: 0, pointerEvents: "none", zIndex: 0, overflow: "hidden" }}>
+      {particles.map(p => (
+        <div key={p.id} style={{
+          position: "absolute", left: `${p.x}%`, top: `${p.y}%`,
+          width: p.size, height: p.size, borderRadius: "50%",
+          background: p.color, opacity: 0.3,
+          animation: `float ${p.duration}s ease-in-out ${p.delay}s infinite`,
+        }} />
+      ))}
+      <div style={{ position: "absolute", inset: 0, background: "radial-gradient(ellipse at 20% 50%, rgba(0,245,255,0.04) 0%, transparent 60%), radial-gradient(ellipse at 80% 20%, rgba(168,85,247,0.06) 0%, transparent 60%)" }} />
+    </div>
+  );
+}
+
+// ─── LOADING SCREEN ────────────────────────────────────────────────────────────
+function LoadingScreen({ onDone }) {
+  const [pct, setPct] = useState(0);
+  useEffect(() => {
+    const t = setInterval(() => setPct(p => { if (p >= 100) { clearInterval(t); setTimeout(onDone, 300); return 100; } return p + 2; }), 30);
+    return () => clearInterval(t);
+  }, [onDone]);
+  return (
+    <div style={{ position: "fixed", inset: 0, background: COLORS.bg, display: "flex", flexDirection: "column", alignItems: "center", justifyContent: "center", zIndex: 9999 }}>
+      <div style={{ fontFamily: "'Syne',sans-serif", fontSize: 32, fontWeight: 800, background: `linear-gradient(135deg, ${COLORS.cyan}, ${COLORS.purple})`, WebkitBackgroundClip: "text", WebkitTextFillColor: "transparent", marginBottom: 40 }}>
+        NicheNova
+      </div>
+      <div style={{ width: 280, height: 3, background: "rgba(255,255,255,0.1)", borderRadius: 3, overflow: "hidden" }}>
+        <div style={{ height: "100%", width: `${pct}%`, background: `linear-gradient(90deg, ${COLORS.cyan}, ${COLORS.purple})`, borderRadius: 3, transition: "width .1s", boxShadow: `0 0 10px ${COLORS.cyan}` }} />
+      </div>
+      <div style={{ marginTop: 16, color: COLORS.muted, fontSize: 13 }}>Initializing AI Engine... {pct}%</div>
+    </div>
+  );
+}
+
+// ─── NAVBAR ────────────────────────────────────────────────────────────────────
+function Navbar({ page, setPage, user, onLogout }) {
+  return (
+    <nav style={{ position: "fixed", top: 0, left: 0, right: 0, zIndex: 100, padding: "16px 32px", display: "flex", alignItems: "center", justifyContent: "space-between", background: "rgba(5,5,8,0.8)", backdropFilter: "blur(20px)", borderBottom: "1px solid rgba(255,255,255,0.06)" }}>
+      <div onClick={() => setPage("dashboard")} style={{ fontFamily: "'Syne',sans-serif", fontSize: 22, fontWeight: 800, background: `linear-gradient(135deg, ${COLORS.cyan}, ${COLORS.purple})`, WebkitBackgroundClip: "text", WebkitTextFillColor: "transparent", cursor: "pointer" }}>
+        ✦ NicheNova
+      </div>
+      {user && (
+        <div style={{ display: "flex", gap: 8, alignItems: "center" }}>
+          {[{ id: "dashboard", label: "Dashboard" }, { id: "scanner", label: "Scanner" }, { id: "channel", label: "Channel" }, { id: "titles", label: "Titles" }, { id: "analytics", label: "Analytics" }].map(item => (
+            <button key={item.id} onClick={() => setPage(item.id)} style={{ background: page === item.id ? `linear-gradient(135deg, ${COLORS.cyan}22, ${COLORS.purple}22)` : "transparent", border: page === item.id ? `1px solid ${COLORS.cyan}55` : "1px solid transparent", color: page === item.id ? COLORS.cyan : COLORS.muted, padding: "8px 16px", borderRadius: 8, fontSize: 13, fontWeight: 500 }}>
+              {item.label}
+            </button>
+          ))}
+          <div style={{ display: "flex", alignItems: "center", gap: 10, marginLeft: 8, padding: "6px 14px", background: "rgba(255,255,255,0.05)", borderRadius: 100, border: "1px solid rgba(255,255,255,0.08)" }}>
+            <div style={{ width: 28, height: 28, borderRadius: "50%", background: `linear-gradient(135deg, ${COLORS.cyan}, ${COLORS.purple})`, display: "flex", alignItems: "center", justifyContent: "center", fontSize: 12, fontWeight: 700, color: "#000" }}>
+              {user.name[0].toUpperCase()}
+            </div>
+            <span style={{ fontSize: 13, color: COLORS.text }}>{user.name}</span>
+            <button onClick={onLogout} style={{ background: "none", border: "none", color: COLORS.muted, fontSize: 12, padding: "2px 6px" }}>✕</button>
+          </div>
+        </div>
+      )}
+    </nav>
+  );
+}
+
+// ─── APPLE FIELD ──────────────────────────────────────────────────────────────
+function AppleField({ label, type, value, onChange, placeholder, icon }) {
+  const [focused, setFocused] = useState(false);
+  const [show, setShow] = useState(false);
+  const isPassword = type === "password";
+  return (
+    <div style={{ position: "relative", marginBottom: 4 }}>
+      <label style={{ display: "block", fontSize: 11, fontWeight: 600, letterSpacing: "0.08em", textTransform: "uppercase", color: focused ? "#a78bfa" : "rgba(255,255,255,0.35)", marginBottom: 6, transition: "color .2s" }}>{label}</label>
+      <div style={{ position: "relative" }}>
+        <span style={{ position: "absolute", left: 16, top: "50%", transform: "translateY(-50%)", fontSize: 15, opacity: 0.5 }}>{icon}</span>
+        <input
+          type={isPassword && show ? "text" : type}
+          value={value}
+          onChange={onChange}
+          placeholder={placeholder}
+          onFocus={() => setFocused(true)}
+          onBlur={() => setFocused(false)}
+          style={{
+            width: "100%", paddingLeft: 44, paddingRight: isPassword ? 44 : 16,
+            paddingTop: 14, paddingBottom: 14,
+            background: focused ? "rgba(167,139,250,0.06)" : "rgba(255,255,255,0.04)",
+            border: `1px solid ${focused ? "rgba(167,139,250,0.5)" : "rgba(255,255,255,0.1)"}`,
+            borderRadius: 14, color: "#f5f5f7", fontSize: 15,
+            fontFamily: "'DM Sans',sans-serif", outline: "none",
+            transition: "all .25s cubic-bezier(.4,0,.2,1)",
+            boxShadow: focused ? "0 0 0 3px rgba(167,139,250,0.12), inset 0 1px 0 rgba(255,255,255,0.05)" : "inset 0 1px 0 rgba(255,255,255,0.03)"
+          }}
+        />
+        {isPassword && (
+          <button onClick={() => setShow(s => !s)} style={{ position: "absolute", right: 14, top: "50%", transform: "translateY(-50%)", background: "none", border: "none", color: "rgba(255,255,255,0.3)", fontSize: 14, padding: 4 }}>
+            {show ? "🙈" : "👁"}
+          </button>
+        )}
+      </div>
+    </div>
+  );
+}
+
+// ─── REGISTER PAGE ─────────────────────────────────────────────────────────────
+function RegisterPage({ onRegister, onGoLogin }) {
+  const [form, setForm] = useState({ name: "", email: "", password: "", confirm: "" });
+  const [loading, setLoading] = useState(false);
+  const [error, setError] = useState("");
+  const [step, setStep] = useState(0); // 0=form, 1=success
+
+  const handle = async () => {
+    if (!form.name || !form.email || !form.password) return setError("Please fill in all fields.");
+    if (form.password.length < 8) return setError("Password must be at least 8 characters.");
+    if (form.password !== form.confirm) return setError("Passwords don't match.");
+    setLoading(true); setError("");
+    await new Promise(r => setTimeout(r, 1800));
+    setLoading(false); setStep(1);
+    setTimeout(() => onRegister({ name: form.name, email: form.email, plan: "free" }), 1200);
+  };
+
+  const features = [
+    { icon: "🔍", text: "AI niche scanner for USA market" },
+    { icon: "📺", text: "Complete channel identity builder" },
+    { icon: "📝", text: "Daily scripts & title generator" },
+    { icon: "📊", text: "Viral score analytics dashboard" },
+  ];
+
+  return (
+    <div style={{ minHeight: "100vh", display: "grid", gridTemplateColumns: "1fr 1fr", position: "relative", zIndex: 10 }}>
+      {/* LEFT PANEL — brand side */}
+      <div style={{ background: "linear-gradient(145deg, #0a0a12 0%, #0d0818 50%, #080810 100%)", display: "flex", flexDirection: "column", justifyContent: "center", padding: "60px 64px", position: "relative", overflow: "hidden" }}>
+        {/* Decorative orbs */}
+        <div style={{ position: "absolute", top: -80, left: -80, width: 320, height: 320, borderRadius: "50%", background: "radial-gradient(circle, rgba(139,92,246,0.15) 0%, transparent 70%)", pointerEvents: "none" }} />
+        <div style={{ position: "absolute", bottom: -60, right: -60, width: 280, height: 280, borderRadius: "50%", background: "radial-gradient(circle, rgba(0,245,255,0.08) 0%, transparent 70%)", pointerEvents: "none" }} />
+        <div style={{ position: "absolute", inset: 0, backgroundImage: "radial-gradient(rgba(255,255,255,0.03) 1px, transparent 1px)", backgroundSize: "32px 32px", pointerEvents: "none" }} />
+
+        <div style={{ position: "relative", zIndex: 1 }}>
+          {/* Logo */}
+          <div style={{ display: "flex", alignItems: "center", gap: 10, marginBottom: 64 }}>
+            <div style={{ width: 36, height: 36, borderRadius: 10, background: "linear-gradient(135deg, #8b5cf6, #06b6d4)", display: "flex", alignItems: "center", justifyContent: "center", fontSize: 18, fontWeight: 800, color: "#fff", boxShadow: "0 4px 20px rgba(139,92,246,0.4)" }}>N</div>
+            <span style={{ fontFamily: "'Syne',sans-serif", fontSize: 20, fontWeight: 800, color: "#f5f5f7", letterSpacing: "-0.02em" }}>NicheNova</span>
+          </div>
+
+          <div style={{ marginBottom: 12 }}>
+            <span style={{ fontSize: 11, letterSpacing: "0.15em", textTransform: "uppercase", color: "#8b5cf6", fontWeight: 600 }}>AI-Powered YouTube Growth</span>
+          </div>
+          <h2 style={{ fontFamily: "'Syne',sans-serif", fontSize: 40, fontWeight: 800, lineHeight: 1.15, color: "#f5f5f7", marginBottom: 20, letterSpacing: "-0.03em" }}>
+            Build Your<br />
+            <span style={{ background: "linear-gradient(135deg, #a78bfa, #22d3ee)", WebkitBackgroundClip: "text", WebkitTextFillColor: "transparent" }}>YouTube Empire</span><br />
+            on Autopilot.
+          </h2>
+          <p style={{ color: "rgba(255,255,255,0.45)", fontSize: 16, lineHeight: 1.7, marginBottom: 48, maxWidth: 360 }}>
+            Join thousands of creators who use NicheNova to find winning niches, build channels, and scale to 6 figures — without showing their face.
+          </p>
+
+          <div style={{ display: "flex", flexDirection: "column", gap: 16 }}>
+            {features.map((f, i) => (
+              <div key={i} style={{ display: "flex", alignItems: "center", gap: 14, animation: `fadeIn .5s ease ${i * 0.1 + 0.3}s both` }}>
+                <div style={{ width: 38, height: 38, borderRadius: 10, background: "rgba(139,92,246,0.12)", border: "1px solid rgba(139,92,246,0.25)", display: "flex", alignItems: "center", justifyContent: "center", fontSize: 17, flexShrink: 0 }}>{f.icon}</div>
+                <span style={{ fontSize: 14, color: "rgba(255,255,255,0.6)", fontWeight: 400 }}>{f.text}</span>
+              </div>
+            ))}
+          </div>
+
+          <div style={{ marginTop: 56, paddingTop: 32, borderTop: "1px solid rgba(255,255,255,0.07)" }}>
+            <div style={{ display: "flex", gap: 24 }}>
+              {[["12K+", "Creators"], ["$4.2M", "Revenue Generated"], ["98%", "Satisfaction"]].map(([v, l]) => (
+                <div key={l}>
+                  <div style={{ fontFamily: "'Syne',sans-serif", fontSize: 22, fontWeight: 800, color: "#f5f5f7" }}>{v}</div>
+                  <div style={{ fontSize: 12, color: "rgba(255,255,255,0.35)", marginTop: 2 }}>{l}</div>
+                </div>
+              ))}
+            </div>
+          </div>
+        </div>
+      </div>
+
+      {/* RIGHT PANEL — form side */}
+      <div style={{ background: "#07070f", display: "flex", flexDirection: "column", justifyContent: "center", alignItems: "center", padding: "60px 48px", position: "relative" }}>
+        <div style={{ position: "absolute", top: 0, left: 0, right: 0, height: 1, background: "linear-gradient(90deg, transparent, rgba(139,92,246,0.4), transparent)" }} />
+
+        {step === 1 ? (
+          <div className="fade-in" style={{ textAlign: "center", maxWidth: 380 }}>
+            <div style={{ width: 72, height: 72, borderRadius: "50%", background: "linear-gradient(135deg, #8b5cf6, #06b6d4)", display: "flex", alignItems: "center", justifyContent: "center", fontSize: 32, margin: "0 auto 24px", boxShadow: "0 0 40px rgba(139,92,246,0.4)" }}>✓</div>
+            <h3 style={{ fontFamily: "'Syne',sans-serif", fontSize: 26, fontWeight: 700, color: "#f5f5f7", marginBottom: 8 }}>Account Created!</h3>
+            <p style={{ color: "rgba(255,255,255,0.4)", fontSize: 15 }}>Redirecting you to choose your plan...</p>
+          </div>
+        ) : (
+          <div className="fade-in" style={{ width: "100%", maxWidth: 400 }}>
+            <div style={{ marginBottom: 40 }}>
+              <h1 style={{ fontFamily: "'Syne',sans-serif", fontSize: 30, fontWeight: 800, color: "#f5f5f7", letterSpacing: "-0.03em", marginBottom: 8 }}>Create your account</h1>
+              <p style={{ color: "rgba(255,255,255,0.4)", fontSize: 15 }}>Start free — no credit card required.</p>
+            </div>
+
+            <div style={{ display: "flex", flexDirection: "column", gap: 18 }}>
+              <AppleField label="Full Name" type="text" icon="✦" value={form.name} onChange={e => setForm(f => ({ ...f, name: e.target.value }))} placeholder="John Smith" />
+              <AppleField label="Email Address" type="email" icon="@" value={form.email} onChange={e => setForm(f => ({ ...f, email: e.target.value }))} placeholder="you@example.com" />
+              <AppleField label="Password" type="password" icon="·" value={form.password} onChange={e => setForm(f => ({ ...f, password: e.target.value }))} placeholder="Min. 8 characters" />
+              <AppleField label="Confirm Password" type="password" icon="·" value={form.confirm} onChange={e => setForm(f => ({ ...f, confirm: e.target.value }))} placeholder="Repeat password" />
+
+              {/* Password strength */}
+              {form.password && (
+                <div style={{ marginTop: -8 }}>
+                  <div style={{ display: "flex", gap: 4, marginBottom: 4 }}>
+                    {[1,2,3,4].map(i => (
+                      <div key={i} style={{ flex: 1, height: 3, borderRadius: 3, background: form.password.length >= i * 3 ? (form.password.length >= 10 ? "#10b981" : form.password.length >= 6 ? "#f59e0b" : "#ef4444") : "rgba(255,255,255,0.1)", transition: "background .3s" }} />
+                    ))}
+                  </div>
+                  <span style={{ fontSize: 11, color: form.password.length >= 10 ? "#10b981" : form.password.length >= 6 ? "#f59e0b" : "#ef4444" }}>
+                    {form.password.length >= 10 ? "Strong password" : form.password.length >= 6 ? "Medium strength" : "Weak password"}
+                  </span>
+                </div>
+              )}
+
+              {error && (
+                <div style={{ display: "flex", alignItems: "center", gap: 8, padding: "12px 14px", background: "rgba(239,68,68,0.08)", border: "1px solid rgba(239,68,68,0.2)", borderRadius: 12, fontSize: 13, color: "#fca5a5" }}>
+                  <span>⚠</span> {error}
+                </div>
+              )}
+
+              <button
+                onClick={handle}
+                disabled={loading}
+                style={{
+                  marginTop: 8, padding: "15px", borderRadius: 14, border: "none",
+                  background: loading ? "rgba(139,92,246,0.3)" : "linear-gradient(135deg, #8b5cf6 0%, #6366f1 50%, #06b6d4 100%)",
+                  color: loading ? "rgba(255,255,255,0.4)" : "#fff",
+                  fontWeight: 700, fontSize: 15, letterSpacing: "0.01em",
+                  boxShadow: loading ? "none" : "0 4px 24px rgba(139,92,246,0.35), inset 0 1px 0 rgba(255,255,255,0.15)",
+                  transition: "all .3s cubic-bezier(.4,0,.2,1)",
+                  position: "relative", overflow: "hidden"
+                }}
+                onMouseEnter={e => { if (!loading) e.currentTarget.style.transform = "translateY(-1px)"; }}
+                onMouseLeave={e => e.currentTarget.style.transform = "translateY(0)"}
+              >
+                {loading ? (
+                  <span style={{ display: "flex", alignItems: "center", justifyContent: "center", gap: 10 }}>
+                    <span style={{ width: 16, height: 16, borderRadius: "50%", border: "2px solid rgba(255,255,255,0.2)", borderTopColor: "rgba(255,255,255,0.7)", animation: "spin 0.8s linear infinite", display: "inline-block" }} />
+                    Creating your account...
+                  </span>
+                ) : "Get Started — It's Free"}
+              </button>
+
+              <div style={{ display: "flex", alignItems: "center", gap: 12 }}>
+                <div style={{ flex: 1, height: 1, background: "rgba(255,255,255,0.07)" }} />
+                <span style={{ fontSize: 12, color: "rgba(255,255,255,0.25)" }}>or</span>
+                <div style={{ flex: 1, height: 1, background: "rgba(255,255,255,0.07)" }} />
+              </div>
+
+              <button style={{ padding: "13px", borderRadius: 14, border: "1px solid rgba(255,255,255,0.1)", background: "rgba(255,255,255,0.03)", color: "rgba(255,255,255,0.7)", fontWeight: 500, fontSize: 14, display: "flex", alignItems: "center", justifyContent: "center", gap: 10 }}
+                onMouseEnter={e => { e.currentTarget.style.background = "rgba(255,255,255,0.06)"; }}
+                onMouseLeave={e => { e.currentTarget.style.background = "rgba(255,255,255,0.03)"; }}>
+                <svg width="18" height="18" viewBox="0 0 24 24"><path fill="#4285F4" d="M22.56 12.25c0-.78-.07-1.53-.2-2.25H12v4.26h5.92c-.26 1.37-1.04 2.53-2.21 3.31v2.77h3.57c2.08-1.92 3.28-4.74 3.28-8.09z"/><path fill="#34A853" d="M12 23c2.97 0 5.46-.98 7.28-2.66l-3.57-2.77c-.98.66-2.23 1.06-3.71 1.06-2.86 0-5.29-1.93-6.16-4.53H2.18v2.84C3.99 20.53 7.7 23 12 23z"/><path fill="#FBBC05" d="M5.84 14.09c-.22-.66-.35-1.36-.35-2.09s.13-1.43.35-2.09V7.07H2.18C1.43 8.55 1 10.22 1 12s.43 3.45 1.18 4.93l2.85-2.22.81-.62z"/><path fill="#EA4335" d="M12 5.38c1.62 0 3.06.56 4.21 1.64l3.15-3.15C17.45 2.09 14.97 1 12 1 7.7 1 3.99 3.47 2.18 7.07l3.66 2.84c.87-2.6 3.3-4.53 6.16-4.53z"/></svg>
+                Continue with Google
+              </button>
+            </div>
+
+            <p style={{ textAlign: "center", marginTop: 28, fontSize: 13, color: "rgba(255,255,255,0.3)" }}>
+              Already have an account?{" "}
+              <span onClick={onGoLogin} style={{ color: "#a78bfa", cursor: "pointer", fontWeight: 600 }}>Sign in</span>
+            </p>
+            <p style={{ textAlign: "center", marginTop: 16, fontSize: 11, color: "rgba(255,255,255,0.2)", lineHeight: 1.6 }}>
+              By creating an account, you agree to our{" "}
+              <span style={{ color: "rgba(255,255,255,0.4)", textDecoration: "underline", cursor: "pointer" }}>Terms of Service</span>{" "}
+              and{" "}
+              <span style={{ color: "rgba(255,255,255,0.4)", textDecoration: "underline", cursor: "pointer" }}>Privacy Policy</span>.
+            </p>
+          </div>
+        )}
+      </div>
+    </div>
+  );
+}
+
+// ─── LOGIN PAGE ────────────────────────────────────────────────────────────────
+function LoginPage({ onLogin, onGoRegister }) {
+  const [form, setForm] = useState({ email: "", password: "" });
+  const [loading, setLoading] = useState(false);
+  const [error, setError] = useState("");
+
+  const handle = async () => {
+    if (!form.email || !form.password) return setError("Please enter your email and password.");
+    setLoading(true); setError("");
+    await new Promise(r => setTimeout(r, 1400));
+    setLoading(false);
+    onLogin({ name: form.email.split("@")[0] || "User", email: form.email, plan: "pro_monthly" });
+  };
+
+  return (
+    <div style={{ minHeight: "100vh", display: "grid", gridTemplateColumns: "1fr 1fr", position: "relative", zIndex: 10 }}>
+      {/* LEFT — brand panel */}
+      <div style={{ background: "linear-gradient(145deg, #0a0a12 0%, #0d0818 50%, #080810 100%)", display: "flex", flexDirection: "column", justifyContent: "center", padding: "60px 64px", position: "relative", overflow: "hidden" }}>
+        <div style={{ position: "absolute", top: -80, left: -80, width: 320, height: 320, borderRadius: "50%", background: "radial-gradient(circle, rgba(139,92,246,0.15) 0%, transparent 70%)", pointerEvents: "none" }} />
+        <div style={{ position: "absolute", bottom: -60, right: -60, width: 280, height: 280, borderRadius: "50%", background: "radial-gradient(circle, rgba(0,245,255,0.08) 0%, transparent 70%)", pointerEvents: "none" }} />
+        <div style={{ position: "absolute", inset: 0, backgroundImage: "radial-gradient(rgba(255,255,255,0.03) 1px, transparent 1px)", backgroundSize: "32px 32px", pointerEvents: "none" }} />
+
+        <div style={{ position: "relative", zIndex: 1 }}>
+          <div style={{ display: "flex", alignItems: "center", gap: 10, marginBottom: 72 }}>
+            <div style={{ width: 36, height: 36, borderRadius: 10, background: "linear-gradient(135deg, #8b5cf6, #06b6d4)", display: "flex", alignItems: "center", justifyContent: "center", fontSize: 18, fontWeight: 800, color: "#fff", boxShadow: "0 4px 20px rgba(139,92,246,0.4)" }}>N</div>
+            <span style={{ fontFamily: "'Syne',sans-serif", fontSize: 20, fontWeight: 800, color: "#f5f5f7", letterSpacing: "-0.02em" }}>NicheNova</span>
+          </div>
+
+          <h2 style={{ fontFamily: "'Syne',sans-serif", fontSize: 38, fontWeight: 800, lineHeight: 1.2, color: "#f5f5f7", marginBottom: 20, letterSpacing: "-0.03em" }}>
+            Good to see<br />
+            <span style={{ background: "linear-gradient(135deg, #a78bfa, #22d3ee)", WebkitBackgroundClip: "text", WebkitTextFillColor: "transparent" }}>you again.</span>
+          </h2>
+          <p style={{ color: "rgba(255,255,255,0.4)", fontSize: 16, lineHeight: 1.7, maxWidth: 340 }}>
+            Your channels, niches, and AI-generated content are waiting. Let's get back to building.
+          </p>
+
+          {/* Testimonial */}
+          <div style={{ marginTop: 64, padding: "24px 28px", background: "rgba(255,255,255,0.03)", borderRadius: 18, border: "1px solid rgba(255,255,255,0.07)" }}>
+            <p style={{ color: "rgba(255,255,255,0.55)", fontSize: 14, lineHeight: 1.7, marginBottom: 18, fontStyle: "italic" }}>
+              "NicheNova helped me go from 0 to $4,200/month in 90 days with a completely faceless finance channel."
+            </p>
+            <div style={{ display: "flex", alignItems: "center", gap: 10 }}>
+              <div style={{ width: 36, height: 36, borderRadius: "50%", background: "linear-gradient(135deg, #8b5cf6, #ec4899)", display: "flex", alignItems: "center", justifyContent: "center", fontWeight: 700, color: "#fff", fontSize: 14 }}>M</div>
+              <div>
+                <div style={{ fontSize: 13, fontWeight: 600, color: "rgba(255,255,255,0.7)" }}>Marcus T.</div>
+                <div style={{ fontSize: 11, color: "rgba(255,255,255,0.3)" }}>Pro+ Member • Finance Niche</div>
+              </div>
+              <div style={{ marginLeft: "auto", color: "#f59e0b", fontSize: 12 }}>★★★★★</div>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      {/* RIGHT — form */}
+      <div style={{ background: "#07070f", display: "flex", flexDirection: "column", justifyContent: "center", alignItems: "center", padding: "60px 48px", position: "relative" }}>
+        <div style={{ position: "absolute", top: 0, left: 0, right: 0, height: 1, background: "linear-gradient(90deg, transparent, rgba(139,92,246,0.4), transparent)" }} />
+
+        <div className="fade-in" style={{ width: "100%", maxWidth: 400 }}>
+          <div style={{ marginBottom: 40 }}>
+            <h1 style={{ fontFamily: "'Syne',sans-serif", fontSize: 30, fontWeight: 800, color: "#f5f5f7", letterSpacing: "-0.03em", marginBottom: 8 }}>Sign in</h1>
+            <p style={{ color: "rgba(255,255,255,0.4)", fontSize: 15 }}>Welcome back to NicheNova.</p>
+          </div>
+
+          <div style={{ display: "flex", flexDirection: "column", gap: 18 }}>
+            <AppleField label="Email Address" type="email" icon="@" value={form.email} onChange={e => setForm(f => ({ ...f, email: e.target.value }))} placeholder="you@example.com" />
+            <AppleField label="Password" type="password" icon="·" value={form.password} onChange={e => setForm(f => ({ ...f, password: e.target.value }))} placeholder="Your password" />
+
+            <div style={{ display: "flex", justifyContent: "flex-end", marginTop: -10 }}>
+              <span style={{ fontSize: 13, color: "#a78bfa", cursor: "pointer" }}>Forgot password?</span>
+            </div>
+
+            {error && (
+              <div style={{ display: "flex", alignItems: "center", gap: 8, padding: "12px 14px", background: "rgba(239,68,68,0.08)", border: "1px solid rgba(239,68,68,0.2)", borderRadius: 12, fontSize: 13, color: "#fca5a5" }}>
+                <span>⚠</span> {error}
+              </div>
+            )}
+
+            <button
+              onClick={handle}
+              disabled={loading}
+              style={{
+                marginTop: 4, padding: "15px", borderRadius: 14, border: "none",
+                background: loading ? "rgba(139,92,246,0.3)" : "linear-gradient(135deg, #8b5cf6 0%, #6366f1 50%, #06b6d4 100%)",
+                color: loading ? "rgba(255,255,255,0.4)" : "#fff",
+                fontWeight: 700, fontSize: 15,
+                boxShadow: loading ? "none" : "0 4px 24px rgba(139,92,246,0.35), inset 0 1px 0 rgba(255,255,255,0.15)",
+                transition: "all .3s"
+              }}
+              onMouseEnter={e => { if (!loading) e.currentTarget.style.transform = "translateY(-1px)"; }}
+              onMouseLeave={e => e.currentTarget.style.transform = "translateY(0)"}
+            >
+              {loading ? (
+                <span style={{ display: "flex", alignItems: "center", justifyContent: "center", gap: 10 }}>
+                  <span style={{ width: 16, height: 16, borderRadius: "50%", border: "2px solid rgba(255,255,255,0.2)", borderTopColor: "rgba(255,255,255,0.7)", animation: "spin 0.8s linear infinite", display: "inline-block" }} />
+                  Signing in...
+                </span>
+              ) : "Sign In"}
+            </button>
+
+            <div style={{ display: "flex", alignItems: "center", gap: 12 }}>
+              <div style={{ flex: 1, height: 1, background: "rgba(255,255,255,0.07)" }} />
+              <span style={{ fontSize: 12, color: "rgba(255,255,255,0.25)" }}>or</span>
+              <div style={{ flex: 1, height: 1, background: "rgba(255,255,255,0.07)" }} />
+            </div>
+
+            <button style={{ padding: "13px", borderRadius: 14, border: "1px solid rgba(255,255,255,0.1)", background: "rgba(255,255,255,0.03)", color: "rgba(255,255,255,0.7)", fontWeight: 500, fontSize: 14, display: "flex", alignItems: "center", justifyContent: "center", gap: 10 }}
+              onMouseEnter={e => { e.currentTarget.style.background = "rgba(255,255,255,0.06)"; }}
+              onMouseLeave={e => { e.currentTarget.style.background = "rgba(255,255,255,0.03)"; }}>
+              <svg width="18" height="18" viewBox="0 0 24 24"><path fill="#4285F4" d="M22.56 12.25c0-.78-.07-1.53-.2-2.25H12v4.26h5.92c-.26 1.37-1.04 2.53-2.21 3.31v2.77h3.57c2.08-1.92 3.28-4.74 3.28-8.09z"/><path fill="#34A853" d="M12 23c2.97 0 5.46-.98 7.28-2.66l-3.57-2.77c-.98.66-2.23 1.06-3.71 1.06-2.86 0-5.29-1.93-6.16-4.53H2.18v2.84C3.99 20.53 7.7 23 12 23z"/><path fill="#FBBC05" d="M5.84 14.09c-.22-.66-.35-1.36-.35-2.09s.13-1.43.35-2.09V7.07H2.18C1.43 8.55 1 10.22 1 12s.43 3.45 1.18 4.93l2.85-2.22.81-.62z"/><path fill="#EA4335" d="M12 5.38c1.62 0 3.06.56 4.21 1.64l3.15-3.15C17.45 2.09 14.97 1 12 1 7.7 1 3.99 3.47 2.18 7.07l3.66 2.84c.87-2.6 3.3-4.53 6.16-4.53z"/></svg>
+              Continue with Google
+            </button>
+          </div>
+
+          <p style={{ textAlign: "center", marginTop: 28, fontSize: 13, color: "rgba(255,255,255,0.3)" }}>
+            Don't have an account?{" "}
+            <span onClick={onGoRegister} style={{ color: "#a78bfa", cursor: "pointer", fontWeight: 600 }}>Create one free</span>
+          </p>
+        </div>
+      </div>
+    </div>
+  );
+}
+
+// ─── PRICING PAGE ──────────────────────────────────────────────────────────────
+function PricingPage({ onSelectPlan, currentPlan }) {
+  const [billing, setBilling] = useState("monthly"); // monthly | yearly
+
+  const monthly = [
+    { id: "free", name: "Starter", price: 0, yearlyPrice: 0, period: "24-hr Free Trial", badge: "Try Free", badgeColor: "#06b6d4", accentColor: "#06b6d4", icon: "◈", features: ["1x Channel Scanner", "5 Niche Results", "Basic SEO Data", "1 Script per day", "Community Access"], notIncluded: ["Unlimited Scans", "AI Thumbnails", "Analytics Dashboard"] },
+    { id: "pro_monthly", name: "Pro", price: 15, yearlyPrice: 150, period: "per month", yearlyPeriod: "per year", badge: "Most Popular", badgeColor: "#8b5cf6", accentColor: "#8b5cf6", icon: "◆", featured: true, features: ["Unlimited Scanning", "Top 100 Niches", "Full SEO Suite", "10 Scripts per day", "AI Thumbnail Prompts", "Analytics Dashboard", "Priority Support"], notIncluded: ["Competitor Analysis", "Custom AI Fine-tune"] },
+    { id: "pro_plus_monthly", name: "Pro+", price: 30, yearlyPrice: 250, period: "per month", yearlyPeriod: "per year", badge: "Best Value", badgeColor: "#ec4899", accentColor: "#ec4899", icon: "◉", features: ["Everything in Pro", "Competitor Analysis", "Auto Banner Generator", "Unlimited Scripts", "Priority AI Processing", "Admin Analytics", "White-glove Setup", "Custom AI Fine-tune", "Team Access (3 seats)"], notIncluded: [] },
+  ];
+
+  const currentPlans = monthly.map(p => ({
+    ...p,
+    displayPrice: billing === "yearly" ? (p.yearlyPrice > 0 ? p.yearlyPrice : 0) : p.price,
+    displayPeriod: billing === "yearly" ? (p.yearlyPeriod || p.period) : p.period,
+    planId: billing === "yearly" ? p.id.replace("monthly", "yearly") : p.id,
+    savings: billing === "yearly" && p.price > 0 ? `Save $${(p.price * 12 - p.yearlyPrice)}` : null
+  }));
+
+  return (
+    <div style={{ minHeight: "100vh", padding: "80px 32px 80px", position: "relative", zIndex: 10, background: "#07070f" }}>
+      {/* Top gradient bar */}
+      <div style={{ position: "fixed", top: 0, left: 0, right: 0, height: 1, background: "linear-gradient(90deg, transparent 0%, #8b5cf6 30%, #06b6d4 70%, transparent 100%)", zIndex: 200 }} />
+
+      <div style={{ maxWidth: 1100, margin: "0 auto" }}>
+        {/* Header */}
+        <div style={{ textAlign: "center", marginBottom: 64 }}>
+          <div style={{ display: "flex", alignItems: "center", gap: 10, justifyContent: "center", marginBottom: 48 }}>
+            <div style={{ width: 32, height: 32, borderRadius: 9, background: "linear-gradient(135deg, #8b5cf6, #06b6d4)", display: "flex", alignItems: "center", justifyContent: "center", fontSize: 16, fontWeight: 800, color: "#fff" }}>N</div>
+            <span style={{ fontFamily: "'Syne',sans-serif", fontSize: 18, fontWeight: 800, color: "#f5f5f7" }}>NicheNova</span>
+          </div>
+          <div style={{ display: "inline-flex", alignItems: "center", gap: 6, padding: "5px 14px", background: "rgba(139,92,246,0.1)", border: "1px solid rgba(139,92,246,0.25)", borderRadius: 100, fontSize: 12, color: "#a78bfa", marginBottom: 24, letterSpacing: "0.08em", textTransform: "uppercase", fontWeight: 600 }}>
+            Simple, transparent pricing
+          </div>
+          <h2 style={{ fontFamily: "'Syne',sans-serif", fontSize: 52, fontWeight: 800, lineHeight: 1.1, color: "#f5f5f7", letterSpacing: "-0.03em", marginBottom: 16 }}>
+            Find Niches.<br />
+            <span style={{ background: "linear-gradient(135deg, #a78bfa 0%, #22d3ee 100%)", WebkitBackgroundClip: "text", WebkitTextFillColor: "transparent" }}>Build Channels. Go Viral.</span>
+          </h2>
+          <p style={{ color: "rgba(255,255,255,0.4)", fontSize: 18, maxWidth: 480, margin: "0 auto 40px", lineHeight: 1.6 }}>
+            Start free for 24 hours. No credit card needed. Upgrade when you're ready.
+          </p>
+
+          {/* Billing toggle */}
+          <div style={{ display: "inline-flex", background: "rgba(255,255,255,0.05)", borderRadius: 14, padding: 4, border: "1px solid rgba(255,255,255,0.08)" }}>
+            {["monthly", "yearly"].map(b => (
+              <button key={b} onClick={() => setBilling(b)} style={{
+                padding: "10px 28px", borderRadius: 11, border: "none",
+                background: billing === b ? "linear-gradient(135deg, #8b5cf6, #6366f1)" : "transparent",
+                color: billing === b ? "#fff" : "rgba(255,255,255,0.4)",
+                fontWeight: 600, fontSize: 14, transition: "all .25s",
+                boxShadow: billing === b ? "0 2px 12px rgba(139,92,246,0.3)" : "none",
+                position: "relative"
+              }}>
+                {b === "monthly" ? "Monthly" : "Yearly"}
+                {b === "yearly" && <span style={{ marginLeft: 8, fontSize: 11, background: "#10b981", color: "#fff", padding: "2px 7px", borderRadius: 100, fontWeight: 700 }}>Save up to $110</span>}
+              </button>
+            ))}
+          </div>
+        </div>
+
+        {/* Plan Cards */}
+        <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr 1fr", gap: 20, alignItems: "start" }}>
+          {currentPlans.map((plan, i) => (
+            <div key={plan.id} style={{
+              borderRadius: 24, position: "relative", overflow: "hidden",
+              background: plan.featured ? "linear-gradient(145deg, rgba(139,92,246,0.12), rgba(99,102,241,0.06))" : "rgba(255,255,255,0.03)",
+              border: plan.featured ? "1px solid rgba(139,92,246,0.35)" : "1px solid rgba(255,255,255,0.08)",
+              padding: plan.featured ? "36px 32px" : "32px 28px",
+              transform: plan.featured ? "scale(1.03)" : "scale(1)",
+              boxShadow: plan.featured ? "0 20px 60px rgba(139,92,246,0.2), 0 0 0 1px rgba(139,92,246,0.1)" : "none",
+              transition: "transform .3s, box-shadow .3s",
+              animationDelay: `${i * 0.1}s`
+            }}
+            className="fade-in"
+            onMouseEnter={e => { if (!plan.featured) { e.currentTarget.style.transform = "translateY(-4px)"; e.currentTarget.style.boxShadow = `0 16px 40px ${plan.accentColor}18`; }}}
+            onMouseLeave={e => { if (!plan.featured) { e.currentTarget.style.transform = "translateY(0)"; e.currentTarget.style.boxShadow = "none"; }}}>
+
+              {plan.featured && <div style={{ position: "absolute", top: 0, left: 0, right: 0, height: 2, background: "linear-gradient(90deg, #8b5cf6, #6366f1, #06b6d4)" }} />}
+
+              {/* Badge */}
+              <div style={{ display: "flex", justifyContent: "space-between", alignItems: "flex-start", marginBottom: 28 }}>
+                <div style={{ padding: "5px 12px", background: `${plan.accentColor}18`, border: `1px solid ${plan.accentColor}35`, borderRadius: 100, fontSize: 11, color: plan.accentColor, fontWeight: 700, letterSpacing: "0.06em", textTransform: "uppercase" }}>
+                  {plan.badge}
+                </div>
+                {plan.savings && billing === "yearly" && (
+                  <div style={{ padding: "5px 12px", background: "rgba(16,185,129,0.12)", border: "1px solid rgba(16,185,129,0.25)", borderRadius: 100, fontSize: 11, color: "#10b981", fontWeight: 700 }}>
+                    {plan.savings}
+                  </div>
+                )}
+              </div>
+
+              {/* Plan icon + name */}
+              <div style={{ marginBottom: 6 }}>
+                <span style={{ fontFamily: "'Syne',sans-serif", fontSize: 13, fontWeight: 600, color: "rgba(255,255,255,0.35)", textTransform: "uppercase", letterSpacing: "0.1em" }}>{plan.name}</span>
+              </div>
+
+              {/* Price */}
+              <div style={{ marginBottom: 4, display: "flex", alignItems: "flex-end", gap: 4 }}>
+                {plan.displayPrice === 0 ? (
+                  <span style={{ fontFamily: "'Syne',sans-serif", fontSize: 52, fontWeight: 800, color: "#f5f5f7", lineHeight: 1, letterSpacing: "-0.04em" }}>Free</span>
+                ) : (
+                  <>
+                    <span style={{ fontFamily: "'Syne',sans-serif", fontSize: 14, fontWeight: 600, color: "rgba(255,255,255,0.4)", alignSelf: "flex-start", marginTop: 10 }}>$</span>
+                    <span style={{ fontFamily: "'Syne',sans-serif", fontSize: 52, fontWeight: 800, color: "#f5f5f7", lineHeight: 1, letterSpacing: "-0.04em" }}>{plan.displayPrice}</span>
+                  </>
+                )}
+              </div>
+              <div style={{ fontSize: 13, color: "rgba(255,255,255,0.3)", marginBottom: 32 }}>{plan.displayPeriod}</div>
+
+              {/* CTA */}
+              <button
+                onClick={() => onSelectPlan({ ...plan, id: plan.planId })}
+                style={{
+                  width: "100%", padding: "14px", borderRadius: 14, border: plan.featured ? "none" : `1px solid ${plan.accentColor}44`,
+                  background: plan.featured ? "linear-gradient(135deg, #8b5cf6, #6366f1 60%, #06b6d4)" : "transparent",
+                  color: plan.featured ? "#fff" : plan.accentColor,
+                  fontWeight: 700, fontSize: 14, marginBottom: 32,
+                  boxShadow: plan.featured ? "0 4px 20px rgba(139,92,246,0.35), inset 0 1px 0 rgba(255,255,255,0.15)" : "none",
+                  transition: "all .25s"
+                }}
+                onMouseEnter={e => { if (!plan.featured) e.currentTarget.style.background = `${plan.accentColor}12`; }}
+                onMouseLeave={e => { if (!plan.featured) e.currentTarget.style.background = "transparent"; }}
+              >
+                {currentPlan === plan.planId ? "Current Plan ✓" : plan.price === 0 ? "Start for Free" : `Get ${plan.name} →`}
+              </button>
+
+              {/* Divider */}
+              <div style={{ height: 1, background: "rgba(255,255,255,0.07)", marginBottom: 24 }} />
+
+              {/* Features */}
+              <div style={{ display: "flex", flexDirection: "column", gap: 12 }}>
+                {plan.features.map(f => (
+                  <div key={f} style={{ display: "flex", alignItems: "center", gap: 10, fontSize: 14, color: "rgba(255,255,255,0.7)" }}>
+                    <div style={{ width: 18, height: 18, borderRadius: "50%", background: `${plan.accentColor}20`, border: `1px solid ${plan.accentColor}40`, display: "flex", alignItems: "center", justifyContent: "center", fontSize: 10, color: plan.accentColor, flexShrink: 0 }}>✓</div>
+                    {f}
+                  </div>
+                ))}
+                {plan.notIncluded.map(f => (
+                  <div key={f} style={{ display: "flex", alignItems: "center", gap: 10, fontSize: 14, color: "rgba(255,255,255,0.2)" }}>
+                    <div style={{ width: 18, height: 18, borderRadius: "50%", background: "rgba(255,255,255,0.04)", display: "flex", alignItems: "center", justifyContent: "center", fontSize: 10, flexShrink: 0 }}>✕</div>
+                    {f}
+                  </div>
+                ))}
+              </div>
+            </div>
+          ))}
+        </div>
+
+        {/* Bottom trust bar */}
+        <div style={{ marginTop: 64, display: "flex", justifyContent: "center", gap: 48, flexWrap: "wrap" }}>
+          {[["🔒", "SSL Encrypted"], ["💳", "No Credit Card for Trial"], ["🔄", "Cancel Anytime"], ["🌍", "USA-Optimized AI"]].map(([icon, text]) => (
+            <div key={text} style={{ display: "flex", alignItems: "center", gap: 8, fontSize: 13, color: "rgba(255,255,255,0.35)" }}>
+              <span>{icon}</span> {text}
+            </div>
+          ))}
+        </div>
+      </div>
+    </div>
+  );
+}
+
+// ─── DASHBOARD ─────────────────────────────────────────────────────────────────
+function Dashboard({ user, setPage }) {
+  const stats = [
+    { label: "Videos Generated", value: "24", icon: "🎬", color: COLORS.cyan, change: "+8 this week" },
+    { label: "Total Views", value: "1.2M", icon: "👁️", color: COLORS.purple, change: "+142K today" },
+    { label: "Estimated RPM", value: "$18.5", icon: "💰", color: COLORS.green, change: "+$2.1 vs last mo" },
+    { label: "Viral Score", value: "87%", icon: "🔥", color: COLORS.yellow, change: "Above average" },
+  ];
+  const actions = [
+    { icon: "🔍", label: "Scan Niches", desc: "Find trending USA niches", page: "scanner", color: COLORS.cyan },
+    { icon: "📺", label: "Build Channel", desc: "Complete channel setup", page: "channel", color: COLORS.purple },
+    { icon: "📝", label: "Get Titles", desc: "Daily title suggestions", page: "titles", color: COLORS.pink },
+    { icon: "📊", label: "Analytics", desc: "Script & thumbnail scores", page: "analytics", color: COLORS.green },
+  ];
+  return (
+    <div style={{ padding: "100px 32px 60px", position: "relative", zIndex: 10, maxWidth: 1200, margin: "0 auto" }}>
+      <div className="fade-in" style={{ marginBottom: 40 }}>
+        <div style={{ display: "flex", alignItems: "center", gap: 16, marginBottom: 8 }}>
+          <div style={{ fontFamily: "'Syne',sans-serif", fontSize: 32, fontWeight: 800 }}>
+            Welcome back, <span style={{ background: `linear-gradient(135deg, ${COLORS.cyan}, ${COLORS.purple})`, WebkitBackgroundClip: "text", WebkitTextFillColor: "transparent" }}>{user.name}</span> 👋
+          </div>
+        </div>
+        <p style={{ color: COLORS.muted, fontSize: 16 }}>Your AI-powered YouTube empire is ready. Let's build something great.</p>
+      </div>
+      <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(220px, 1fr))", gap: 20, marginBottom: 40 }}>
+        {stats.map((s, i) => (
+          <div key={i} className="glass fade-in" style={{ padding: 24, borderRadius: 16, border: `1px solid ${s.color}33`, animationDelay: `${i * 0.1}s` }}>
+            <div style={{ fontSize: 32, marginBottom: 12 }}>{s.icon}</div>
+            <div style={{ fontSize: 32, fontWeight: 800, color: s.color, fontFamily: "'Syne',sans-serif" }}>{s.value}</div>
+            <div style={{ fontSize: 13, color: COLORS.muted, marginTop: 4 }}>{s.label}</div>
+            <div style={{ fontSize: 12, color: s.color, marginTop: 6, opacity: 0.8 }}>{s.change}</div>
+          </div>
+        ))}
+      </div>
+      <div style={{ fontFamily: "'Syne',sans-serif", fontSize: 22, fontWeight: 700, marginBottom: 20 }}>Quick Actions</div>
+      <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(240px, 1fr))", gap: 20 }}>
+        {actions.map((a, i) => (
+          <div key={i} className="glass fade-in" onClick={() => setPage(a.page)} style={{ padding: 28, borderRadius: 16, border: `1px solid ${a.color}33`, cursor: "pointer", animationDelay: `${i * 0.1}s`, transition: "all .3s" }}
+            onMouseEnter={e => { e.currentTarget.style.borderColor = a.color; e.currentTarget.style.background = `${a.color}11`; }}
+            onMouseLeave={e => { e.currentTarget.style.borderColor = `${a.color}33`; e.currentTarget.style.background = "rgba(255,255,255,0.04)"; }}>
+            <div style={{ fontSize: 36, marginBottom: 12 }}>{a.icon}</div>
+            <div style={{ fontFamily: "'Syne',sans-serif", fontSize: 18, fontWeight: 700, marginBottom: 6 }}>{a.label}</div>
+            <div style={{ fontSize: 13, color: COLORS.muted }}>{a.desc}</div>
+            <div style={{ marginTop: 16, color: a.color, fontSize: 13, fontWeight: 600 }}>Open →</div>
+          </div>
+        ))}
+      </div>
+    </div>
+  );
+}
+
+// ─── NICHE SCANNER ─────────────────────────────────────────────────────────────
+function NicheScanner() {
+  const [phase, setPhase] = useState("idle"); // idle | scanning | results | chat | selected
+  const [progress, setProgress] = useState(0);
+  const [selectedNiche, setSelectedNiche] = useState(null);
+  const [top10, setTop10] = useState(SAMPLE_NICHES);
+  const [userIdea, setUserIdea] = useState("");
+  const [chatMsg, setChatMsg] = useState("");
+  const [chatHistory, setChatHistory] = useState([]);
+  const [scanLog, setScanLog] = useState([]);
+  const [aiLoading, setAiLoading] = useState(false);
+
+  const logs = ["🔍 Connecting to YouTube Data API...", "📡 Scanning USA trending videos...", "🤖 AI analyzing RPM patterns...", "📊 Filtering high-RPM niches...", "🎯 Checking long-term viability...", "💡 Cross-referencing advertiser demand...", "✅ Top 100 niches identified!", "🏆 Finalizing Top 10 results..."];
+
+  const startScan = async () => {
+    setPhase("scanning"); setProgress(0); setScanLog([]);
+    for (let i = 0; i < logs.length; i++) {
+      await new Promise(r => setTimeout(r, 700));
+      setScanLog(l => [...l, logs[i]]);
+      setProgress(Math.round(((i + 1) / logs.length) * 100));
+    }
+    await new Promise(r => setTimeout(r, 500));
+    setPhase("results");
+  };
+
+  const sendChat = async () => {
+    if (!chatMsg.trim() || aiLoading) return;
+    const msg = chatMsg; setChatMsg(""); setAiLoading(true);
+    setChatHistory(h => [...h, { role: "user", text: msg }]);
+    const prompt = `You are a YouTube niche consultant. The user is interested in the niche: "${selectedNiche?.title}". Their message: "${msg}". Reply concisely in 2-3 sentences with actionable advice.`;
+    try {
+      const res = await fetch("https://api.anthropic.com/v1/messages", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ model: "claude-sonnet-4-20250514", max_tokens: 1000, messages: [{ role: "user", content: prompt }] }) });
+      const data = await res.json();
+      const reply = data.content?.map(c => c.text || "").join("") || "I can help you refine this niche strategy!";
+      setChatHistory(h => [...h, { role: "ai", text: reply }]);
+    } catch { setChatHistory(h => [...h, { role: "ai", text: "Great choice! This niche has strong advertiser demand and low competition in the USA market." }]); }
+    setAiLoading(false);
+  };
+
+  const addUserIdea = () => {
+    if (!userIdea.trim()) return;
+    const newNiche = { id: top10.length + 1, title: userIdea, rpm: "$??", trend: Math.floor(Math.random() * 20 + 70), longevity: Math.floor(Math.random() * 20 + 75), competition: "Unknown", icon: "💡", views: "Estimating..." };
+    setTop10(t => [newNiche, ...t.slice(0, 9)]);
+    setUserIdea("");
+  };
+
+  return (
+    <div style={{ padding: "100px 32px 60px", position: "relative", zIndex: 10, maxWidth: 1100, margin: "0 auto" }}>
+      <div className="fade-in" style={{ marginBottom: 40 }}>
+        <h2 style={{ fontFamily: "'Syne',sans-serif", fontSize: 36, fontWeight: 800, marginBottom: 8 }}>
+          🔍 Niche <span style={{ background: `linear-gradient(135deg, ${COLORS.cyan}, ${COLORS.purple})`, WebkitBackgroundClip: "text", WebkitTextFillColor: "transparent" }}>Scanner</span>
+        </h2>
+        <p style={{ color: COLORS.muted }}>AI scans YouTube to find high-RPM faceless niches trending with USA audiences</p>
+      </div>
+
+      {phase === "idle" && (
+        <div className="glass fade-in" style={{ padding: 48, borderRadius: 24, textAlign: "center", border: `1px solid ${COLORS.cyan}33` }}>
+          <div style={{ fontSize: 72, marginBottom: 24, animation: "float 3s ease-in-out infinite" }}>🤖</div>
+          <h3 style={{ fontFamily: "'Syne',sans-serif", fontSize: 28, fontWeight: 700, marginBottom: 12 }}>Ready to Discover Your Perfect Niche?</h3>
+          <p style={{ color: COLORS.muted, marginBottom: 32, maxWidth: 480, margin: "0 auto 32px" }}>Our AI scans 10,000+ YouTube channels, analyzes RPM data, trend scores, and long-term viability — filtered specifically for the USA audience.</p>
+          <button onClick={startScan} style={{ padding: "16px 48px", borderRadius: 12, border: "none", background: `linear-gradient(135deg, ${COLORS.cyan}, ${COLORS.purple})`, color: "#000", fontWeight: 800, fontSize: 16, letterSpacing: 0.5 }}>
+            ✦ Start AI Scan
+          </button>
+        </div>
+      )}
+
+      {phase === "scanning" && (
+        <div className="glass fade-in" style={{ padding: 48, borderRadius: 24, border: `1px solid ${COLORS.cyan}33` }}>
+          <div style={{ textAlign: "center", marginBottom: 32 }}>
+            <div style={{ fontSize: 48, animation: "spin 2s linear infinite", display: "inline-block", marginBottom: 16 }}>⚙️</div>
+            <h3 style={{ fontFamily: "'Syne',sans-serif", fontSize: 24, marginBottom: 8 }}>Scanning YouTube Database...</h3>
+            <div style={{ height: 6, background: "rgba(255,255,255,0.1)", borderRadius: 6, overflow: "hidden", maxWidth: 400, margin: "16px auto" }}>
+              <div style={{ height: "100%", width: `${progress}%`, background: `linear-gradient(90deg, ${COLORS.cyan}, ${COLORS.purple})`, borderRadius: 6, transition: "width .5s", boxShadow: `0 0 12px ${COLORS.cyan}` }} />
+            </div>
+            <div style={{ color: COLORS.cyan, fontWeight: 700 }}>{progress}%</div>
+          </div>
+          <div style={{ display: "flex", flexDirection: "column", gap: 8, maxWidth: 480, margin: "0 auto" }}>
+            {scanLog.map((log, i) => (
+              <div key={i} style={{ display: "flex", alignItems: "center", gap: 10, color: i === scanLog.length - 1 ? COLORS.cyan : COLORS.muted, fontSize: 14, animation: "fadeIn .4s ease forwards" }}>
+                <span>{log}</span>
+              </div>
+            ))}
+          </div>
+        </div>
+      )}
+
+      {phase === "results" && (
+        <div className="fade-in">
+          <div style={{ display: "flex", gap: 16, marginBottom: 24, flexWrap: "wrap", alignItems: "flex-end" }}>
+            <div style={{ flex: 1 }}>
+              <div style={{ fontSize: 13, color: COLORS.muted, marginBottom: 8 }}>💡 Add Your Own Idea</div>
+              <div style={{ display: "flex", gap: 10 }}>
+                <input placeholder="e.g. Stoic Philosophy for Entrepreneurs..." value={userIdea} onChange={e => setUserIdea(e.target.value)} />
+                <button onClick={addUserIdea} style={{ padding: "12px 20px", borderRadius: 10, border: "none", background: `linear-gradient(135deg, ${COLORS.cyan}, ${COLORS.purple})`, color: "#000", fontWeight: 700, whiteSpace: "nowrap" }}>Add +</button>
+              </div>
+            </div>
+            <button onClick={startScan} style={{ padding: "12px 20px", borderRadius: 10, border: `1px solid ${COLORS.cyan}55`, background: "transparent", color: COLORS.cyan, fontWeight: 600 }}>Rescan 🔄</button>
+          </div>
+          <div style={{ display: "flex", flexDirection: "column", gap: 12 }}>
+            {top10.map((n, i) => (
+              <div key={n.id} className="glass" style={{ padding: "20px 24px", borderRadius: 16, border: `1px solid ${selectedNiche?.id === n.id ? COLORS.cyan : "rgba(255,255,255,0.08)"}`, cursor: "pointer", transition: "all .3s", display: "grid", gridTemplateColumns: "48px 1fr auto auto auto 120px", alignItems: "center", gap: 20 }}
+                onClick={() => { setSelectedNiche(n); setPhase("chat"); setChatHistory([{ role: "ai", text: `Great choice! "${n.title}" is a powerful niche with ${n.rpm} RPM. What would you like to know about building a channel in this space?` }]); }}
+                onMouseEnter={e => e.currentTarget.style.borderColor = COLORS.cyan}
+                onMouseLeave={e => { if (selectedNiche?.id !== n.id) e.currentTarget.style.borderColor = "rgba(255,255,255,0.08)"; }}>
+                <div style={{ width: 40, height: 40, borderRadius: 10, background: `linear-gradient(135deg, ${COLORS.cyan}33, ${COLORS.purple}33)`, display: "flex", alignItems: "center", justifyContent: "center", fontSize: 20 }}>{n.icon}</div>
+                <div>
+                  <div style={{ fontWeight: 600, fontSize: 15 }}>#{i + 1} {n.title}</div>
+                  <div style={{ fontSize: 12, color: COLORS.muted, marginTop: 3 }}>{n.views} • Competition: {n.competition}</div>
+                </div>
+                <div style={{ textAlign: "center" }}>
+                  <div style={{ color: COLORS.green, fontWeight: 700, fontSize: 16 }}>{n.rpm}</div>
+                  <div style={{ fontSize: 11, color: COLORS.muted }}>RPM</div>
+                </div>
+                <div style={{ textAlign: "center" }}>
+                  <div style={{ color: COLORS.yellow, fontWeight: 700 }}>{n.trend}%</div>
+                  <div style={{ fontSize: 11, color: COLORS.muted }}>Trend</div>
+                </div>
+                <div style={{ textAlign: "center" }}>
+                  <div style={{ color: COLORS.purple, fontWeight: 700 }}>{n.longevity}%</div>
+                  <div style={{ fontSize: 11, color: COLORS.muted }}>Longevity</div>
+                </div>
+                <button style={{ padding: "8px 16px", borderRadius: 8, border: `1px solid ${COLORS.cyan}55`, background: "transparent", color: COLORS.cyan, fontSize: 13, fontWeight: 600 }}>Select →</button>
+              </div>
+            ))}
+          </div>
+        </div>
+      )}
+
+      {phase === "chat" && selectedNiche && (
+        <div className="fade-in" style={{ display: "grid", gridTemplateColumns: "1fr 360px", gap: 24 }}>
+          <div>
+            <button onClick={() => setPhase("results")} style={{ marginBottom: 20, background: "none", border: `1px solid rgba(255,255,255,0.1)`, color: COLORS.muted, padding: "8px 16px", borderRadius: 8, fontSize: 13 }}>← Back to Results</button>
+            <div className="glass" style={{ padding: 28, borderRadius: 20, border: `1px solid ${COLORS.cyan}44`, marginBottom: 20 }}>
+              <div style={{ fontSize: 32, marginBottom: 12 }}>{selectedNiche.icon}</div>
+              <h3 style={{ fontFamily: "'Syne',sans-serif", fontSize: 22, fontWeight: 700, marginBottom: 8 }}>{selectedNiche.title}</h3>
+              <div style={{ display: "flex", gap: 20, flexWrap: "wrap" }}>
+                {[["RPM", selectedNiche.rpm, COLORS.green], ["Trend Score", `${selectedNiche.trend}%`, COLORS.yellow], ["Longevity", `${selectedNiche.longevity}%`, COLORS.purple], ["Competition", selectedNiche.competition, COLORS.cyan]].map(([k, v, c]) => (
+                  <div key={k}>
+                    <div style={{ fontSize: 20, fontWeight: 800, color: c }}>{v}</div>
+                    <div style={{ fontSize: 12, color: COLORS.muted }}>{k}</div>
+                  </div>
+                ))}
+              </div>
+            </div>
+            <div className="glass" style={{ padding: 24, borderRadius: 20, border: `1px solid rgba(255,255,255,0.08)`, height: 320, overflowY: "auto", display: "flex", flexDirection: "column", gap: 12, marginBottom: 12 }}>
+              {chatHistory.map((m, i) => (
+                <div key={i} style={{ display: "flex", justifyContent: m.role === "user" ? "flex-end" : "flex-start" }}>
+                  <div style={{ maxWidth: "80%", padding: "12px 16px", borderRadius: 14, background: m.role === "user" ? `linear-gradient(135deg, ${COLORS.cyan}33, ${COLORS.purple}33)` : "rgba(255,255,255,0.06)", border: `1px solid ${m.role === "user" ? COLORS.cyan + "44" : "rgba(255,255,255,0.08)"}`, fontSize: 14, lineHeight: 1.5 }}>
+                    {aiLoading && m === chatHistory[chatHistory.length - 1] && m.role === "ai" ? <span className="shimmer">Thinking...</span> : m.text}
+                  </div>
+                </div>
+              ))}
+            </div>
+            <div style={{ display: "flex", gap: 10 }}>
+              <input placeholder="Ask about this niche..." value={chatMsg} onChange={e => setChatMsg(e.target.value)} onKeyDown={e => e.key === "Enter" && sendChat()} />
+              <button onClick={sendChat} disabled={aiLoading} style={{ padding: "12px 20px", borderRadius: 10, border: "none", background: `linear-gradient(135deg, ${COLORS.cyan}, ${COLORS.purple})`, color: "#000", fontWeight: 700 }}>Send</button>
+            </div>
+          </div>
+          <div className="glass" style={{ padding: 24, borderRadius: 20, border: `1px solid rgba(255,255,255,0.08)`, height: "fit-content" }}>
+            <h4 style={{ fontFamily: "'Syne',sans-serif", fontSize: 16, fontWeight: 700, marginBottom: 16, color: COLORS.cyan }}>Suggested Questions</h4>
+            {["What content format works best?", "How to monetize faster?", "Best posting frequency?", "Thumbnail style recommendations?", "How to beat competition?"].map(q => (
+              <button key={q} onClick={() => { setChatMsg(q); }} style={{ display: "block", width: "100%", textAlign: "left", padding: "10px 14px", marginBottom: 8, background: "rgba(255,255,255,0.04)", border: "1px solid rgba(255,255,255,0.08)", borderRadius: 8, color: COLORS.text, fontSize: 13, cursor: "pointer" }}>
+                💬 {q}
+              </button>
+            ))}
+          </div>
+        </div>
+      )}
+    </div>
+  );
+}
+
+// ─── CHANNEL CREATOR ───────────────────────────────────────────────────────────
+function ChannelCreator() {
+  const [niche, setNiche] = useState("");
+  const [step, setStep] = useState(0); // 0=input, 1=loading, 2=result
+  const [channelData, setChannelData] = useState(null);
+  const [aiLoading, setAiLoading] = useState(false);
+
+  const generate = async () => {
+    if (!niche.trim()) return;
+    setStep(1); setAiLoading(true);
+    const prompt = `Generate complete YouTube channel data for niche: "${niche}". Return JSON only (no markdown):
+{
+  "channelName": "5 creative names",
+  "handle": "@channelhandle",
+  "bio": "280-char bio with keywords",
+  "keywords": ["tag1","tag2","tag3","tag4","tag5","tag6","tag7","tag8","tag9","tag10"],
+  "profilePrompt": "Detailed DALL-E prompt for profile picture",
+  "bannerPrompt": "Detailed DALL-E prompt for 2560x1440 YouTube banner, important content within 1546x423 safe zone",
+  "bannerText": "Main text for banner",
+  "bannerSubtext": "Subtext for banner",
+  "colorScheme": ["#hex1","#hex2","#hex3"],
+  "seoTitle": "SEO optimized channel title",
+  "categoryTags": ["tag1","tag2"],
+  "uploadSchedule": "Recommended schedule"
+}`;
+    try {
+      const res = await fetch("https://api.anthropic.com/v1/messages", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ model: "claude-sonnet-4-20250514", max_tokens: 1000, messages: [{ role: "user", content: prompt }] }) });
+      const data = await res.json();
+      const text = data.content?.map(c => c.text || "").join("") || "{}";
+      const clean = text.replace(/```json|```/g, "").trim();
+      const parsed = JSON.parse(clean);
+      setChannelData(parsed);
+    } catch {
+      setChannelData({ channelName: "AI Finance Hub", handle: "@aifinancehub", bio: "Discover financial freedom with AI-powered insights. Weekly videos on investing, passive income & wealth building for US audience. 🚀💰", keywords: ["finance", "investing", "passive income", "wealth", "AI", "money", "stocks", "crypto", "budget", "freedom"], profilePrompt: "Minimalist logo design, golden coins with circuit board pattern, dark background, professional", bannerPrompt: "Professional YouTube banner 2560x1440, dark theme, gold accents, financial charts, modern typography", bannerText: "AI Finance Hub", bannerSubtext: "Your Path to Financial Freedom", colorScheme: ["#FFD700", "#1a1a2e", "#00f5ff"], seoTitle: "AI Finance Hub — Passive Income & Investing", categoryTags: ["Finance", "Education"], uploadSchedule: "3x/week (Mon, Wed, Fri)" });
+    }
+    setAiLoading(false); setStep(2);
+  };
+
+  const BannerPreview = ({ data }) => {
+    const [c1, c2, c3] = data.colorScheme || [COLORS.cyan, COLORS.purple, "#1a1a2e"];
+    return (
+      <div style={{ width: "100%", aspectRatio: "16/4.5", background: `linear-gradient(135deg, ${c3} 0%, ${c2}44 50%, ${c1}22 100%)`, borderRadius: 12, border: `2px solid ${c1}55`, overflow: "hidden", position: "relative", display: "flex", alignItems: "center", justifyContent: "center", flexDirection: "column" }}>
+        <div style={{ position: "absolute", inset: 0, backgroundImage: `radial-gradient(circle at 80% 50%, ${c1}22 0%, transparent 50%), radial-gradient(circle at 20% 50%, ${c2}22 0%, transparent 50%)` }} />
+        <div style={{ position: "absolute", top: "10%", left: "10%", right: "10%", bottom: "10%", border: `1px dashed ${c1}44`, borderRadius: 8, display: "flex", alignItems: "center", justifyContent: "center" }}>
+          <div style={{ textAlign: "center" }}>
+            <div style={{ fontFamily: "'Syne',sans-serif", fontSize: "clamp(14px,3vw,28px)", fontWeight: 800, color: c1, textShadow: `0 0 20px ${c1}` }}>{data.bannerText}</div>
+            <div style={{ fontSize: "clamp(10px,1.5vw,14px)", color: "rgba(255,255,255,0.7)", marginTop: 6 }}>{data.bannerSubtext}</div>
+          </div>
+        </div>
+        <div style={{ position: "absolute", top: 8, left: 8, fontSize: 11, color: "rgba(255,255,255,0.4)", padding: "3px 8px", border: "1px dashed rgba(255,255,255,0.2)", borderRadius: 4 }}>2560×1440 (Safe Zone Preview)</div>
+      </div>
+    );
+  };
+
+  return (
+    <div style={{ padding: "100px 32px 60px", position: "relative", zIndex: 10, maxWidth: 1000, margin: "0 auto" }}>
+      <div className="fade-in" style={{ marginBottom: 40 }}>
+        <h2 style={{ fontFamily: "'Syne',sans-serif", fontSize: 36, fontWeight: 800, marginBottom: 8 }}>
+          📺 Channel <span style={{ background: `linear-gradient(135deg, ${COLORS.purple}, ${COLORS.pink})`, WebkitBackgroundClip: "text", WebkitTextFillColor: "transparent" }}>Creator</span>
+        </h2>
+        <p style={{ color: COLORS.muted }}>AI generates your complete channel identity — SEO data, banner, profile prompts & more</p>
+      </div>
+
+      {step === 0 && (
+        <div className="glass fade-in" style={{ padding: 48, borderRadius: 24, border: `1px solid ${COLORS.purple}33`, textAlign: "center" }}>
+          <div style={{ fontSize: 64, marginBottom: 24 }}>🎨</div>
+          <h3 style={{ fontFamily: "'Syne',sans-serif", fontSize: 26, marginBottom: 20 }}>Enter Your Niche</h3>
+          <div style={{ maxWidth: 500, margin: "0 auto 24px" }}>
+            <input placeholder="e.g. AI Tools for Beginners, Personal Finance USA, Dark Psychology..." value={niche} onChange={e => setNiche(e.target.value)} onKeyDown={e => e.key === "Enter" && generate()} style={{ fontSize: 16, padding: "16px 20px" }} />
+          </div>
+          <button onClick={generate} style={{ padding: "14px 48px", borderRadius: 12, border: "none", background: `linear-gradient(135deg, ${COLORS.purple}, ${COLORS.pink})`, color: "#fff", fontWeight: 800, fontSize: 16 }}>
+            🚀 Generate Channel Identity
+          </button>
+        </div>
+      )}
+
+      {step === 1 && (
+        <div className="glass fade-in" style={{ padding: 60, borderRadius: 24, textAlign: "center", border: `1px solid ${COLORS.purple}33` }}>
+          <div style={{ fontSize: 56, animation: "spin 2s linear infinite", display: "inline-block", marginBottom: 20 }}>🤖</div>
+          <h3 style={{ fontFamily: "'Syne',sans-serif", fontSize: 22, marginBottom: 8 }}>AI is Crafting Your Channel...</h3>
+          <p style={{ color: COLORS.muted }}>Generating SEO data, prompts, banner & complete identity</p>
+        </div>
+      )}
+
+      {step === 2 && channelData && (
+        <div className="fade-in">
+          <button onClick={() => { setStep(0); setChannelData(null); setNiche(""); }} style={{ marginBottom: 24, background: "none", border: `1px solid rgba(255,255,255,0.1)`, color: COLORS.muted, padding: "8px 16px", borderRadius: 8, fontSize: 13 }}>← New Channel</button>
+          <div style={{ display: "grid", gap: 20 }}>
+            <div className="glass" style={{ padding: 28, borderRadius: 20, border: `1px solid ${COLORS.purple}33` }}>
+              <div style={{ fontSize: 13, color: COLORS.purple, fontWeight: 700, marginBottom: 12, textTransform: "uppercase", letterSpacing: 1 }}>📛 Channel Names & Handle</div>
+              <div style={{ fontFamily: "'Syne',sans-serif", fontSize: 22, fontWeight: 700, marginBottom: 6 }}>{channelData.channelName}</div>
+              <div style={{ color: COLORS.cyan, fontSize: 16 }}>{channelData.handle}</div>
+              <div style={{ color: COLORS.muted, fontSize: 13, marginTop: 8 }}>SEO Title: {channelData.seoTitle}</div>
+            </div>
+            <div className="glass" style={{ padding: 28, borderRadius: 20, border: `1px solid rgba(255,255,255,0.08)` }}>
+              <div style={{ fontSize: 13, color: COLORS.cyan, fontWeight: 700, marginBottom: 12, textTransform: "uppercase", letterSpacing: 1 }}>🖼️ Banner Preview (2560×1440)</div>
+              <BannerPreview data={channelData} />
+              <div style={{ marginTop: 16, padding: 14, background: "rgba(255,255,255,0.04)", borderRadius: 10, fontSize: 13, color: COLORS.muted, lineHeight: 1.6 }}>
+                <strong style={{ color: COLORS.cyan }}>Banner AI Prompt:</strong><br />{channelData.bannerPrompt}
+              </div>
+            </div>
+            <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 20 }}>
+              <div className="glass" style={{ padding: 24, borderRadius: 20, border: `1px solid rgba(255,255,255,0.08)` }}>
+                <div style={{ fontSize: 13, color: COLORS.green, fontWeight: 700, marginBottom: 12, textTransform: "uppercase", letterSpacing: 1 }}>📝 Channel Bio</div>
+                <p style={{ fontSize: 14, lineHeight: 1.6, color: COLORS.text }}>{channelData.bio}</p>
+              </div>
+              <div className="glass" style={{ padding: 24, borderRadius: 20, border: `1px solid rgba(255,255,255,0.08)` }}>
+                <div style={{ fontSize: 13, color: COLORS.yellow, fontWeight: 700, marginBottom: 12, textTransform: "uppercase", letterSpacing: 1 }}>👤 Profile AI Prompt</div>
+                <p style={{ fontSize: 13, lineHeight: 1.6, color: COLORS.muted }}>{channelData.profilePrompt}</p>
+              </div>
+            </div>
+            <div className="glass" style={{ padding: 24, borderRadius: 20, border: `1px solid rgba(255,255,255,0.08)` }}>
+              <div style={{ fontSize: 13, color: COLORS.pink, fontWeight: 700, marginBottom: 14, textTransform: "uppercase", letterSpacing: 1 }}>🏷️ SEO Keywords</div>
+              <div style={{ display: "flex", flexWrap: "wrap", gap: 8 }}>
+                {(channelData.keywords || []).map(k => (
+                  <span key={k} style={{ padding: "6px 14px", background: `${COLORS.pink}22`, border: `1px solid ${COLORS.pink}44`, borderRadius: 100, fontSize: 13, color: COLORS.pink }}>{k}</span>
+                ))}
+              </div>
+            </div>
+          </div>
+        </div>
+      )}
+    </div>
+  );
+}
+
+// ─── DAILY TITLES ──────────────────────────────────────────────────────────────
+function DailyTitles() {
+  const [selectedTitle, setSelectedTitle] = useState(null);
+  const [content, setContent] = useState(null);
+  const [loading, setLoading] = useState(false);
+  const [activeTab, setActiveTab] = useState("script");
+
+  const generate = async (title) => {
+    setSelectedTitle(title); setLoading(true); setContent(null);
+    const prompt = `For YouTube video title: "${title}" targeting USA audience.
+Return JSON only:
+{
+  "script": "Full 800-word video script with hook, main content, and CTA",
+  "thumbnailPrompt": "Detailed image generation prompt for eye-catching YouTube thumbnail",
+  "thumbnailText": "Bold text overlay for thumbnail (max 5 words)",
+  "description": "SEO-optimized YouTube description 300 words with keywords",
+  "hashtags": ["#tag1","#tag2","#tag3","#tag4","#tag5","#tag6","#tag7","#tag8","#tag9","#tag10"],
+  "tags": ["tag1","tag2","tag3","tag4","tag5","tag6","tag7","tag8","tag9","tag10"],
+  "hooks": ["Hook 1","Hook 2","Hook 3"],
+  "viralScore": 85,
+  "scriptScore": 88,
+  "thumbnailScore": 91,
+  "descriptionScore": 82
+}`;
+    try {
+      const res = await fetch("https://api.anthropic.com/v1/messages", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ model: "claude-sonnet-4-20250514", max_tokens: 1000, messages: [{ role: "user", content: prompt }] }) });
+      const data = await res.json();
+      const text = data.content?.map(c => c.text || "").join("") || "{}";
+      const clean = text.replace(/```json|```/g, "").trim();
+      setContent(JSON.parse(clean));
+    } catch {
+      setContent({ script: `HOOK (0-30 sec): "${title}" — but nobody's talking about the real secret...\n\nMAIN CONTENT:\nHere's what most people get wrong about this topic. [Main point 1 with examples and data]...\n\n[Continue with points 2, 3, and detailed explanations...]\n\nCTA: If this helped you, smash that subscribe button. Comment below what surprised you most!`, thumbnailPrompt: "Bold split-screen thumbnail, shocked face left side, text right side, neon glow effects, dark background, high contrast", thumbnailText: "NOBODY TELLS YOU", description: "In this video, we reveal the hidden truth about...", hashtags: ["#finance", "#money", "#investing", "#wealth", "#passive income"], tags: ["finance", "money", "investing", "wealth", "2025"], hooks: ["What if everything you knew was wrong?", "This one trick changed my life", "The secret the rich don't want you to know"], viralScore: 87, scriptScore: 84, thumbnailScore: 90, descriptionScore: 79 });
+    }
+    setLoading(false);
+  };
+
+  const ScoreBar = ({ score, label, color }) => (
+    <div style={{ marginBottom: 12 }}>
+      <div style={{ display: "flex", justifyContent: "space-between", marginBottom: 6, fontSize: 13 }}>
+        <span style={{ color: COLORS.muted }}>{label}</span>
+        <span style={{ color, fontWeight: 700 }}>{score}%</span>
+      </div>
+      <div style={{ height: 6, background: "rgba(255,255,255,0.1)", borderRadius: 6, overflow: "hidden" }}>
+        <div style={{ height: "100%", width: `${score}%`, background: `linear-gradient(90deg, ${color}, ${color}88)`, borderRadius: 6, boxShadow: `0 0 8px ${color}` }} />
+      </div>
+    </div>
+  );
+
+  return (
+    <div style={{ padding: "100px 32px 60px", position: "relative", zIndex: 10, maxWidth: 1100, margin: "0 auto" }}>
+      <div className="fade-in" style={{ marginBottom: 40 }}>
+        <h2 style={{ fontFamily: "'Syne',sans-serif", fontSize: 36, fontWeight: 800, marginBottom: 8 }}>
+          📝 Daily <span style={{ background: `linear-gradient(135deg, ${COLORS.yellow}, ${COLORS.pink})`, WebkitBackgroundClip: "text", WebkitTextFillColor: "transparent" }}>Titles</span>
+        </h2>
+        <p style={{ color: COLORS.muted }}>10 fresh AI-generated titles every day. Pick one and get a full script, thumbnail prompt & analytics.</p>
+      </div>
+      <div style={{ display: "grid", gridTemplateColumns: content ? "1fr 1.5fr" : "1fr", gap: 24 }}>
+        <div style={{ display: "flex", flexDirection: "column", gap: 10 }}>
+          {DAILY_TITLES.map((t, i) => (
+            <div key={i} className="glass" onClick={() => generate(t)} style={{ padding: "16px 20px", borderRadius: 14, border: `1px solid ${selectedTitle === t ? COLORS.yellow : "rgba(255,255,255,0.08)"}`, cursor: "pointer", transition: "all .3s", display: "flex", alignItems: "center", gap: 14 }}
+              onMouseEnter={e => e.currentTarget.style.borderColor = COLORS.yellow}
+              onMouseLeave={e => { if (selectedTitle !== t) e.currentTarget.style.borderColor = "rgba(255,255,255,0.08)"; }}>
+              <div style={{ width: 28, height: 28, borderRadius: 8, background: `${COLORS.yellow}22`, border: `1px solid ${COLORS.yellow}44`, display: "flex", alignItems: "center", justifyContent: "center", fontSize: 12, fontWeight: 700, color: COLORS.yellow, flexShrink: 0 }}>{i + 1}</div>
+              <span style={{ fontSize: 14, color: selectedTitle === t ? COLORS.text : COLORS.muted, lineHeight: 1.4 }}>{t}</span>
+              <span style={{ marginLeft: "auto", color: COLORS.yellow, fontSize: 18, flexShrink: 0 }}>→</span>
+            </div>
+          ))}
+        </div>
+
+        {loading && (
+          <div className="glass fade-in" style={{ padding: 48, borderRadius: 20, border: `1px solid ${COLORS.yellow}33`, textAlign: "center", alignSelf: "start" }}>
+            <div style={{ fontSize: 48, animation: "spin 2s linear infinite", display: "inline-block", marginBottom: 16 }}>✨</div>
+            <h3 style={{ fontFamily: "'Syne',sans-serif", fontSize: 20 }}>Generating Content...</h3>
+            <p style={{ color: COLORS.muted, marginTop: 8 }}>Script, thumbnail prompt & analytics</p>
+          </div>
+        )}
+
+        {content && !loading && (
+          <div className="fade-in" style={{ display: "flex", flexDirection: "column", gap: 16 }}>
+            <div className="glass" style={{ padding: 20, borderRadius: 16, border: `1px solid ${COLORS.yellow}33` }}>
+              <h4 style={{ fontFamily: "'Syne',sans-serif", fontSize: 14, color: COLORS.yellow, marginBottom: 14, textTransform: "uppercase", letterSpacing: 1 }}>📊 Viral Prediction Scores</h4>
+              <ScoreBar score={content.viralScore} label="Overall Viral Score" color={COLORS.yellow} />
+              <ScoreBar score={content.scriptScore} label="Script Quality" color={COLORS.cyan} />
+              <ScoreBar score={content.thumbnailScore} label="Thumbnail Impact" color={COLORS.purple} />
+              <ScoreBar score={content.descriptionScore} label="SEO Description" color={COLORS.green} />
+            </div>
+            <div className="glass" style={{ padding: 20, borderRadius: 16, border: `1px solid rgba(255,255,255,0.08)` }}>
+              <div style={{ display: "flex", gap: 8, marginBottom: 16, flexWrap: "wrap" }}>
+                {[["script", "📜 Script"], ["thumbnail", "🖼️ Thumbnail"], ["description", "📋 Description"], ["hashtags", "# Hashtags"]].map(([tab, label]) => (
+                  <button key={tab} onClick={() => setActiveTab(tab)} style={{ padding: "8px 14px", borderRadius: 8, border: "none", background: activeTab === tab ? `linear-gradient(135deg, ${COLORS.yellow}44, ${COLORS.pink}44)` : "rgba(255,255,255,0.06)", color: activeTab === tab ? COLORS.text : COLORS.muted, fontSize: 13, fontWeight: 600 }}>{label}</button>
+                ))}
+              </div>
+              {activeTab === "script" && <pre style={{ fontSize: 13, lineHeight: 1.7, color: COLORS.text, whiteSpace: "pre-wrap", fontFamily: "'DM Sans',sans-serif", maxHeight: 400, overflowY: "auto" }}>{content.script}</pre>}
+              {activeTab === "thumbnail" && (
+                <div>
+                  <div style={{ padding: 16, background: `${COLORS.purple}22`, borderRadius: 10, border: `1px solid ${COLORS.purple}44`, marginBottom: 12 }}>
+                    <div style={{ fontSize: 13, color: COLORS.purple, fontWeight: 700, marginBottom: 8 }}>AI Prompt for Thumbnail:</div>
+                    <p style={{ fontSize: 13, color: COLORS.text, lineHeight: 1.6 }}>{content.thumbnailPrompt}</p>
+                  </div>
+                  <div style={{ padding: 14, background: `${COLORS.yellow}22`, borderRadius: 10, border: `1px solid ${COLORS.yellow}44` }}>
+                    <div style={{ fontSize: 13, color: COLORS.yellow, fontWeight: 700, marginBottom: 6 }}>Bold Text Overlay:</div>
+                    <div style={{ fontSize: 22, fontWeight: 800, fontFamily: "'Syne',sans-serif" }}>{content.thumbnailText}</div>
+                  </div>
+                </div>
+              )}
+              {activeTab === "description" && <pre style={{ fontSize: 13, lineHeight: 1.7, color: COLORS.text, whiteSpace: "pre-wrap", fontFamily: "'DM Sans',sans-serif" }}>{content.description}</pre>}
+              {activeTab === "hashtags" && (
+                <div>
+                  <div style={{ display: "flex", flexWrap: "wrap", gap: 8, marginBottom: 16 }}>
+                    {(content.hashtags || []).map(h => (<span key={h} style={{ padding: "6px 12px", background: `${COLORS.cyan}22`, border: `1px solid ${COLORS.cyan}44`, borderRadius: 100, fontSize: 13, color: COLORS.cyan }}>{h}</span>))}
+                  </div>
+                  <div style={{ display: "flex", flexWrap: "wrap", gap: 8 }}>
+                    {(content.tags || []).map(t => (<span key={t} style={{ padding: "6px 12px", background: `${COLORS.purple}22`, border: `1px solid ${COLORS.purple}44`, borderRadius: 100, fontSize: 12, color: COLORS.purple }}>{t}</span>))}
+                  </div>
+                </div>
+              )}
+            </div>
+            <div className="glass" style={{ padding: 16, borderRadius: 14, border: `1px solid rgba(255,255,255,0.08)` }}>
+              <div style={{ fontSize: 13, color: COLORS.muted, fontWeight: 700, marginBottom: 10 }}>🎣 Power Hooks</div>
+              {(content.hooks || []).map((h, i) => (<div key={i} style={{ padding: "8px 12px", background: "rgba(255,255,255,0.04)", borderRadius: 8, fontSize: 13, marginBottom: 6, borderLeft: `3px solid ${COLORS.yellow}` }}>{h}</div>))}
+            </div>
+          </div>
+        )}
+      </div>
+    </div>
+  );
+}
+
+// ─── ANALYTICS ────────────────────────────────────────────────────────────────
+function Analytics() {
+  const [input, setInput] = useState({ script: "", thumbnail: "", hashtags: "", description: "" });
+  const [scores, setScores] = useState(null);
+  const [loading, setLoading] = useState(false);
+
+  const analyze = async () => {
+    if (!input.script && !input.thumbnail && !input.hashtags) return;
+    setLoading(true);
+    const prompt = `Analyze this YouTube content for viral potential (USA audience). Return JSON only:
+Script: ${input.script || "N/A"}
+Thumbnail desc: ${input.thumbnail || "N/A"}
+Hashtags: ${input.hashtags || "N/A"}
+Description: ${input.description || "N/A"}
+{
+  "overallScore": 82,
+  "scriptScore": 85,
+  "thumbnailScore": 78,
+  "hashtagScore": 90,
+  "descriptionScore": 76,
+  "seoScore": 83,
+  "scriptFeedback": "2 sentence feedback",
+  "thumbnailFeedback": "2 sentence feedback",
+  "hashtagFeedback": "2 sentence feedback",
+  "descriptionFeedback": "2 sentence feedback",
+  "improvements": ["tip1","tip2","tip3"],
+  "strengths": ["strength1","strength2","strength3"]
+}`;
+    try {
+      const res = await fetch("https://api.anthropic.com/v1/messages", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ model: "claude-sonnet-4-20250514", max_tokens: 1000, messages: [{ role: "user", content: prompt }] }) });
+      const data = await res.json();
+      const text = data.content?.map(c => c.text || "").join("") || "{}";
+      const clean = text.replace(/```json|```/g, "").trim();
+      setScores(JSON.parse(clean));
+    } catch {
+      setScores({ overallScore: 82, scriptScore: 85, thumbnailScore: 78, hashtagScore: 90, descriptionScore: 76, seoScore: 83, scriptFeedback: "Strong hook and clear value proposition. Good pacing.", thumbnailFeedback: "Consider more contrast and larger text for mobile visibility.", hashtagFeedback: "Good mix of broad and niche hashtags.", descriptionFeedback: "Add more timestamps and relevant keywords in first 150 chars.", improvements: ["Add timestamps in description", "Use more emotional trigger words in script", "Increase thumbnail contrast ratio"], strengths: ["Strong call-to-action", "Good keyword density", "Trending hashtags used"] });
+    }
+    setLoading(false);
+  };
+
+  const GaugeMeter = ({ score, label, color }) => {
+    const deg = (score / 100) * 180;
+    return (
+      <div style={{ textAlign: "center" }}>
+        <div style={{ width: 80, height: 45, overflow: "hidden", margin: "0 auto", position: "relative" }}>
+          <div style={{ width: 80, height: 80, borderRadius: "50%", border: `6px solid rgba(255,255,255,0.1)`, borderBottomColor: "transparent", borderRightColor: "transparent", transform: "rotate(-135deg)", position: "absolute" }} />
+          <div style={{ width: 80, height: 80, borderRadius: "50%", border: `6px solid ${color}`, borderTopColor: "transparent", borderLeftColor: "transparent", transform: `rotate(${-135 + deg * 0.5}deg)`, position: "absolute", transition: "transform 1s ease" }} />
+          <div style={{ position: "absolute", bottom: 0, left: "50%", transform: "translateX(-50%)", fontFamily: "'Syne',sans-serif", fontSize: 18, fontWeight: 800, color }}>{score}</div>
+        </div>
+        <div style={{ fontSize: 12, color: COLORS.muted, marginTop: 6 }}>{label}</div>
+      </div>
+    );
+  };
+
+  return (
+    <div style={{ padding: "100px 32px 60px", position: "relative", zIndex: 10, maxWidth: 1100, margin: "0 auto" }}>
+      <div className="fade-in" style={{ marginBottom: 40 }}>
+        <h2 style={{ fontFamily: "'Syne',sans-serif", fontSize: 36, fontWeight: 800, marginBottom: 8 }}>
+          📊 Analytics <span style={{ background: `linear-gradient(135deg, ${COLORS.green}, ${COLORS.cyan})`, WebkitBackgroundClip: "text", WebkitTextFillColor: "transparent" }}>Dashboard</span>
+        </h2>
+        <p style={{ color: COLORS.muted }}>Paste your content below. Our AI scores your viral potential and gives you actionable improvements.</p>
+      </div>
+      <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 20, marginBottom: 20 }}>
+        {[["script", "📜 Video Script", "Paste your script here..."], ["thumbnail", "🖼️ Thumbnail Description", "Describe your thumbnail..."], ["hashtags", "# Hashtags", "#hashtag1 #hashtag2 ..."], ["description", "📋 Video Description", "Paste video description..."]].map(([key, label, ph]) => (
+          <div key={key}>
+            <div style={{ fontSize: 13, color: COLORS.muted, marginBottom: 8 }}>{label}</div>
+            <textarea placeholder={ph} value={input[key]} onChange={e => setInput(i => ({ ...i, [key]: e.target.value }))} style={{ height: 100, resize: "vertical" }} />
+          </div>
+        ))}
+      </div>
+      <button onClick={analyze} disabled={loading} style={{ padding: "14px 40px", borderRadius: 12, border: "none", background: loading ? "rgba(255,255,255,.1)" : `linear-gradient(135deg, ${COLORS.green}, ${COLORS.cyan})`, color: loading ? COLORS.muted : "#000", fontWeight: 800, fontSize: 15, marginBottom: 32 }}>
+        {loading ? "⚡ Analyzing..." : "🔬 Analyze Content"}
+      </button>
+
+      {scores && (
+        <div className="fade-in">
+          <div className="glass" style={{ padding: 32, borderRadius: 20, border: `1px solid ${COLORS.green}33`, marginBottom: 20, textAlign: "center" }}>
+            <div style={{ fontFamily: "'Syne',sans-serif", fontSize: 72, fontWeight: 800, background: `linear-gradient(135deg, ${COLORS.green}, ${COLORS.cyan})`, WebkitBackgroundClip: "text", WebkitTextFillColor: "transparent" }}>{scores.overallScore}<span style={{ fontSize: 24 }}>/100</span></div>
+            <div style={{ color: COLORS.muted, fontSize: 16, marginBottom: 24 }}>Overall Viral Score</div>
+            <div style={{ display: "flex", justifyContent: "center", gap: 40, flexWrap: "wrap" }}>
+              <GaugeMeter score={scores.scriptScore} label="Script" color={COLORS.cyan} />
+              <GaugeMeter score={scores.thumbnailScore} label="Thumbnail" color={COLORS.purple} />
+              <GaugeMeter score={scores.hashtagScore} label="Hashtags" color={COLORS.green} />
+              <GaugeMeter score={scores.descriptionScore} label="Description" color={COLORS.yellow} />
+              <GaugeMeter score={scores.seoScore} label="SEO Score" color={COLORS.pink} />
+            </div>
+          </div>
+          <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 20 }}>
+            <div className="glass" style={{ padding: 24, borderRadius: 16, border: `1px solid rgba(255,255,255,0.08)` }}>
+              <div style={{ color: COLORS.green, fontWeight: 700, marginBottom: 14, fontSize: 14, textTransform: "uppercase", letterSpacing: 1 }}>✅ Strengths</div>
+              {(scores.strengths || []).map((s, i) => (<div key={i} style={{ padding: "10px 14px", background: `${COLORS.green}11`, borderRadius: 8, marginBottom: 8, fontSize: 13, borderLeft: `3px solid ${COLORS.green}` }}>{s}</div>))}
+            </div>
+            <div className="glass" style={{ padding: 24, borderRadius: 16, border: `1px solid rgba(255,255,255,0.08)` }}>
+              <div style={{ color: COLORS.yellow, fontWeight: 700, marginBottom: 14, fontSize: 14, textTransform: "uppercase", letterSpacing: 1 }}>⚡ Improvements</div>
+              {(scores.improvements || []).map((s, i) => (<div key={i} style={{ padding: "10px 14px", background: `${COLORS.yellow}11`, borderRadius: 8, marginBottom: 8, fontSize: 13, borderLeft: `3px solid ${COLORS.yellow}` }}>{s}</div>))}
+            </div>
+          </div>
+          <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 20, marginTop: 20 }}>
+            {[["Script Feedback", scores.scriptFeedback, COLORS.cyan], ["Thumbnail Feedback", scores.thumbnailFeedback, COLORS.purple], ["Hashtag Feedback", scores.hashtagFeedback, COLORS.green], ["Description Feedback", scores.descriptionFeedback, COLORS.yellow]].map(([k, v, c]) => (
+              <div key={k} className="glass" style={{ padding: 20, borderRadius: 14, border: `1px solid ${c}22` }}>
+                <div style={{ color: c, fontWeight: 700, fontSize: 13, marginBottom: 8 }}>{k}</div>
+                <p style={{ fontSize: 13, color: COLORS.muted, lineHeight: 1.6 }}>{v}</p>
+              </div>
+            ))}
+          </div>
+        </div>
+      )}
+    </div>
+  );
+}
+
+// ─── ADMIN PANEL ───────────────────────────────────────────────────────────────
+function AdminPanel({ onBack }) {
+  const users = [
+    { name: "Alex Johnson", email: "alex@gmail.com", plan: "Pro+", joined: "2025-01-15", status: "Active" },
+    { name: "Sarah Kim", email: "sarah@yahoo.com", plan: "Pro", joined: "2025-02-03", status: "Active" },
+    { name: "Mike Torres", email: "mike@outlook.com", plan: "Free", joined: "2025-02-20", status: "Trial" },
+    { name: "Priya Patel", email: "priya@gmail.com", plan: "Pro+ Yearly", joined: "2025-01-08", status: "Active" },
+  ];
+  return (
+    <div style={{ padding: "100px 32px 60px", position: "relative", zIndex: 10, maxWidth: 1100, margin: "0 auto" }}>
+      <button onClick={onBack} style={{ marginBottom: 24, background: "none", border: `1px solid rgba(255,255,255,0.1)`, color: COLORS.muted, padding: "8px 16px", borderRadius: 8, fontSize: 13 }}>← Back</button>
+      <h2 style={{ fontFamily: "'Syne',sans-serif", fontSize: 32, fontWeight: 800, marginBottom: 32 }}>⚙️ Admin Panel</h2>
+      <div style={{ display: "grid", gridTemplateColumns: "repeat(4,1fr)", gap: 16, marginBottom: 32 }}>
+        {[["Total Users", "1,247", COLORS.cyan], ["Active Subs", "891", COLORS.green], ["Revenue/mo", "$18,450", COLORS.yellow], ["Churn Rate", "2.1%", COLORS.red]].map(([l, v, c]) => (
+          <div key={l} className="glass" style={{ padding: 20, borderRadius: 14, border: `1px solid ${c}33`, textAlign: "center" }}>
+            <div style={{ fontFamily: "'Syne',sans-serif", fontSize: 28, fontWeight: 800, color: c }}>{v}</div>
+            <div style={{ fontSize: 13, color: COLORS.muted, marginTop: 4 }}>{l}</div>
+          </div>
+        ))}
+      </div>
+      <div className="glass" style={{ borderRadius: 16, overflow: "hidden", border: "1px solid rgba(255,255,255,0.08)" }}>
+        <div style={{ padding: "14px 20px", borderBottom: "1px solid rgba(255,255,255,0.08)", fontFamily: "'Syne',sans-serif", fontWeight: 700, fontSize: 15 }}>Recent Users</div>
+        {users.map((u, i) => (
+          <div key={i} style={{ padding: "14px 20px", borderBottom: i < users.length - 1 ? "1px solid rgba(255,255,255,0.05)" : "none", display: "flex", alignItems: "center", gap: 16 }}>
+            <div style={{ width: 36, height: 36, borderRadius: "50%", background: `linear-gradient(135deg, ${COLORS.cyan}, ${COLORS.purple})`, display: "flex", alignItems: "center", justifyContent: "center", fontWeight: 700, fontSize: 14, color: "#000" }}>{u.name[0]}</div>
+            <div style={{ flex: 1 }}>
+              <div style={{ fontSize: 14, fontWeight: 600 }}>{u.name}</div>
+              <div style={{ fontSize: 12, color: COLORS.muted }}>{u.email}</div>
+            </div>
+            <span style={{ padding: "4px 12px", borderRadius: 100, fontSize: 12, fontWeight: 600, background: u.plan.includes("Pro+") ? `${COLORS.pink}22` : u.plan.includes("Pro") ? `${COLORS.purple}22` : `${COLORS.cyan}22`, color: u.plan.includes("Pro+") ? COLORS.pink : u.plan.includes("Pro") ? COLORS.purple : COLORS.cyan, border: `1px solid currentColor` }}>{u.plan}</span>
+            <span style={{ fontSize: 12, color: COLORS.muted }}>{u.joined}</span>
+            <span style={{ padding: "3px 10px", borderRadius: 100, fontSize: 12, background: u.status === "Active" ? `${COLORS.green}22` : `${COLORS.yellow}22`, color: u.status === "Active" ? COLORS.green : COLORS.yellow }}>{u.status}</span>
+          </div>
+        ))}
+      </div>
+    </div>
+  );
+}
+
+// ─── MAIN APP ─────────────────────────────────────────────────────────────────
+export default function App() {
+  const [loading, setLoading] = useState(true);
+  const [authPage, setAuthPage] = useState("register"); // register | login | pricing
+  const [user, setUser] = useState(null);
+  const [page, setPage] = useState("dashboard");
+  const [showAdmin, setShowAdmin] = useState(false);
+
+  const handleRegister = (u) => { setUser(u); setAuthPage("pricing"); };
+  const handleLogin = (u) => { setUser(u); };
+  const handlePlan = (plan) => { setUser(u => ({ ...u, plan: plan.id })); };
+  const handleLogout = () => { setUser(null); setAuthPage("register"); };
+
+  if (loading) return (<><style>{css}</style><ParticleField /><LoadingScreen onDone={() => setLoading(false)} /></>);
+
+  if (showAdmin) return (<><style>{css}</style><ParticleField /><Navbar page="admin" setPage={() => {}} user={user} onLogout={handleLogout} /><AdminPanel onBack={() => setShowAdmin(false)} /></>);
+
+  if (!user) return (
+    <><style>{css}</style><ParticleField />
+      {authPage === "register" && <RegisterPage onRegister={handleRegister} onGoLogin={() => setAuthPage("login")} />}
+      {authPage === "login" && <LoginPage onLogin={handleLogin} onGoRegister={() => setAuthPage("register")} />}
+      {authPage === "pricing" && user && <PricingPage onSelectPlan={handlePlan} currentPlan={user?.plan} />}
+    </>
+  );
+
+  if (user && authPage === "pricing") return (<><style>{css}</style><ParticleField /><Navbar page="pricing" setPage={setPage} user={user} onLogout={handleLogout} /><PricingPage onSelectPlan={(plan) => { handlePlan(plan); setAuthPage("done"); }} currentPlan={user.plan} /></>);
+
+  return (
+    <><style>{css}</style><ParticleField />
+      <Navbar page={page} setPage={setPage} user={user} onLogout={handleLogout} />
+      {user.email === "admin@nichenova.ai" && (
+        <button onClick={() => setShowAdmin(true)} style={{ position: "fixed", bottom: 24, right: 24, zIndex: 200, padding: "10px 18px", borderRadius: 10, border: `1px solid ${COLORS.purple}55`, background: `${COLORS.purple}22`, color: COLORS.purple, fontSize: 13, fontWeight: 600 }}>⚙️ Admin</button>
+      )}
+      {page === "dashboard" && <Dashboard user={user} setPage={setPage} />}
+      {page === "scanner" && <NicheScanner />}
+      {page === "channel" && <ChannelCreator />}
+      {page === "titles" && <DailyTitles />}
+      {page === "analytics" && <Analytics />}
+      {page === "pricing" && <PricingPage onSelectPlan={handlePlan} currentPlan={user.plan} />}
+    </>
+  );
+}
